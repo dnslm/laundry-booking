@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
 import NotFound from './pages/NotFound/NotFound';
 import PlaceholderPage from './pages/PlaceholderPage/PlaceholderPage';
+import BookingPage from './pages/BookingPage/BookingPage';
+import MyBookingsPage from './pages/MyBookingsPage/MyBookingsPage';
 
 function AppRoutes() {
   return (
@@ -13,8 +15,8 @@ function AppRoutes() {
 
         {/* Основные страницы — с общей шапкой */}
         <Route element={<Layout />}>
-          <Route path="/booking" element={<PlaceholderPage title="Бронирование" />} />
-          <Route path="/my" element={<PlaceholderPage title="Мои бронирования" />} />
+          <Route path="/booking" element={<BookingPage />} />
+          <Route path="/my" element={<MyBookingsPage />} />
           <Route path="/admin" element={<PlaceholderPage title="Администрирование" />} />
         </Route>
 
