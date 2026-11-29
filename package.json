@@ -16,6 +16,8 @@
     "types": "yarn workspaces foreach -A run typecheck",
     "tests": "yarn workspaces foreach -A run test",
     "build:all": "yarn workspaces foreach -A run build",
+    "dev": "yarn workspace frontend dev --host 127.0.0.1",
+    "dev:network": "yarn workspace frontend dev --host 0.0.0.0",
     "postinstall": "husky || true"
   },
   "lint-staged": {
