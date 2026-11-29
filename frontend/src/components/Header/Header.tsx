@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom';
 import Navigation from '../Navigation/Navigation';
-import './Header.css';
+import styles from './Header.module.css';
 
 function Header() {
   const handleLogout = () => {
@@ -7,18 +8,18 @@ function Header() {
   };
 
   return (
-    <header className="header">
-      <a href="/" className="header-logo">
+    <header className={styles.header}>
+      <Link to="/booking" className={styles.logo}>
         Laundry Booking
-      </a>
+      </Link>
 
       <Navigation />
 
-      <div className="header-user">
-        <span className="user-avatar">Г</span>
+      <div className={styles.user}>
+        <span className={styles.avatar}>Г</span>
         <span>Гость</span>
 
-        <button className="logout-button" type="button" onClick={handleLogout}>
+        <button className={styles.logoutButton} type="button" onClick={handleLogout}>
           Выйти
         </button>
       </div>
