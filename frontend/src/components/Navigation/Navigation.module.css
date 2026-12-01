@@ -1,0 +1,35 @@
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.link {
+  padding: 8px 0;
+  color: var(--color-on-dark-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.link:hover {
+  color: var(--color-on-dark);
+  text-decoration: none;
+}
+
+.active {
+  color: var(--color-on-dark);
+  border-bottom-color: var(--color-warm);
+}
+
+@media (max-width: 700px) {
+  .navigation {
+    order: 3;
+    width: 100%;
+    gap: 16px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}

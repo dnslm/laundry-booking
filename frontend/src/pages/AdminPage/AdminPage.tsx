@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-
-import {
-  getAdminPageData,
-  type AdminBooking,
-  type AdminMachine,
-  type MachineStatus,
-} from '../../api/admin';
+import { cancelAnyBooking, getAdminData, setMachineStatus } from '../../api/admin';
+import { getErrorMessage } from '../../api/client';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { formatLongDate, formatTimeRange } from '../../lib/date';
+import type { AdminBooking, Machine, MachineStatus } from '../../types';
 import styles from './AdminPage.module.css';
 
 function nextStatus(status: MachineStatus): MachineStatus {
@@ -16,58 +14,111 @@ function statusLabel(status: MachineStatus): string {
   return status === 'working' ? 'Работает' : 'Сломана';
 }
 
-export function AdminPage() {
-  const [machines, setMachines] = useState<AdminMachine[]>([]);
+function AdminPage() {
+  const [machines, setMachines] = useState<Machine[]>([]);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
 
-    getAdminPageData()
+    setLoading(true);
+    setError('');
+
+    getAdminData()
       .then((data) => {
         if (!active) return;
         setMachines(data.machines);
         setBookings(data.bookings);
-        setLoading(false);
       })
-      .catch(() => {
+      .catch((loadError: unknown) => {
         if (!active) return;
-        setError('Не удалось загрузить данные админки.');
-        setLoading(false);
+        setError(getErrorMessage(loadError));
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
-  function toggleMachine(id: string) {
-    setMachines((current) =>
-      current.map((machine) =>
-        machine.id === id ? { ...machine, status: nextStatus(machine.status) } : machine,
-      ),
-    );
+  async function handleToggleMachine(machine: Machine) {
+    const key = `machine-${machine.id}`;
+
+    setBusyKey(key);
+    setError('');
+    setNotice('');
+
+    try {
+      const updated = await setMachineStatus(machine.id, nextStatus(machine.status));
+      setMachines((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setNotice(`${updated.name}: ${statusLabel(updated.status).toLowerCase()}.`);
+    } catch (toggleError) {
+      setError(getErrorMessage(toggleError));
+    } finally {
+      setBusyKey(null);
+    }
   }
 
-  function cancelBooking(id: string) {
-    setBookings((current) => current.filter((booking) => booking.id !== id));
+  async function handleCancelBooking(booking: AdminBooking) {
+    if (!window.confirm('Отменить эту бронь?')) {
+      return;
+    }
+
+    const key = `booking-${booking.id}`;
+    setBusyKey(key);
+    setError('');
+    setNotice('');
+
+    try {
+      await cancelAnyBooking(booking.id);
+      setBookings((current) => current.filter((item) => item.id !== booking.id));
+      setNotice('Бронь отменена.');
+    } catch (cancelError) {
+      setError(getErrorMessage(cancelError));
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>Админка</h1>
+      <header className={styles.pageHeader}>
+        <p className={styles.kicker}>Администрирование</p>
+        <h1 className={styles.title}>Админка</h1>
+        <p className={styles.subtitle}>Машинки и брони общежития.</p>
+      </header>
 
-      {error && (
-        <p className={styles.error} role="alert">
-          {error}
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
         </p>
       )}
 
-      {loading && <p className={styles.hint}>Загрузка…</p>}
+      {error && (
+        <div className={styles.errorBlock}>
+          <ErrorMessage>{error}</ErrorMessage>
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            Повторить
+          </button>
+        </div>
+      )}
 
-      {!loading && !error && (
+      {loading ? (
+        <p className={styles.hint}>Загрузка…</p>
+      ) : error ? null : (
         <>
           <section className={styles.section} aria-labelledby="admin-machines">
             <h2 id="admin-machines" className={styles.sectionTitle}>
@@ -89,7 +140,7 @@ export function AdminPage() {
                   <tbody>
                     {machines.map((machine) => (
                       <tr key={machine.id}>
-                        <td>{machine.label}</td>
+                        <td>{machine.name}</td>
                         <td>{machine.floor}</td>
                         <td className={machine.status === 'broken' ? styles.broken : undefined}>
                           {statusLabel(machine.status)}
@@ -98,8 +149,8 @@ export function AdminPage() {
                           <button
                             type="button"
                             className={styles.button}
-                            onClick={() => toggleMachine(machine.id)}
-                            aria-label={`${machine.label}: ${statusLabel(machine.status)}. Изменить статус`}
+                            onClick={() => void handleToggleMachine(machine)}
+                            disabled={busyKey !== null}
                           >
                             {machine.status === 'working'
                               ? 'Отметить сломанной'
@@ -136,17 +187,17 @@ export function AdminPage() {
                   <tbody>
                     {bookings.map((booking) => (
                       <tr key={booking.id}>
-                        <td>{booking.machineLabel}</td>
-                        <td>{booking.date}</td>
-                        <td>{booking.slotStart}</td>
-                        <td>{booking.guestName}</td>
+                        <td>{booking.machineName}</td>
+                        <td>{formatLongDate(booking.date)}</td>
+                        <td>{formatTimeRange(booking.start, booking.end)}</td>
+                        <td>{booking.userName}</td>
                         <td>{booking.room}</td>
                         <td>
                           <button
                             type="button"
                             className={`${styles.button} ${styles.danger}`}
-                            onClick={() => cancelBooking(booking.id)}
-                            aria-label={`Отменить бронь: ${booking.guestName}, ${booking.date}, ${booking.slotStart}`}
+                            onClick={() => void handleCancelBooking(booking)}
+                            disabled={busyKey !== null}
                           >
                             Отменить
                           </button>
