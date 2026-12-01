@@ -1,29 +1,28 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 import styles from './Navigation.module.css';
 
 function Navigation() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    isActive ? `${styles.link} ${styles.active}` : styles.link;
+
   return (
-    <nav className={styles.navigation}>
-      <NavLink
-        to="/booking"
-        className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
-      >
+    <nav className={styles.navigation} aria-label="Основная навигация">
+      <NavLink to="/booking" className={linkClass}>
         Бронирование
       </NavLink>
 
-      <NavLink
-        to="/my"
-        className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
-      >
-        Мои бронирования
+      <NavLink to="/my" className={linkClass}>
+        Мои брони
       </NavLink>
 
-      <NavLink
-        to="/admin"
-        className={({ isActive }) => (isActive ? `${styles.link} ${styles.active}` : styles.link)}
-      >
-        Администрирование
-      </NavLink>
+      {isAdmin && (
+        <NavLink to="/admin" className={linkClass}>
+          Администрирование
+        </NavLink>
+      )}
     </nav>
   );
 }
