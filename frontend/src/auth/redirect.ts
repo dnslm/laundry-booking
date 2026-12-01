@@ -5,7 +5,7 @@ export function getRedirectTarget(state: unknown): string {
 
   const from = (state as { from?: unknown }).from;
 
-  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) {
+  if (from === '/booking' || from === '/my') {
     return from;
   }
 

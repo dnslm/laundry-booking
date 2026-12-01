@@ -2,7 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin } from './auth/RequireAdmin';
 import { RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/AuthContext';
+import Layout from './components/Layout/Layout';
 import { LoginPage } from './pages/LoginPage/LoginPage';
+import NotFound from './pages/NotFound/NotFound';
 import { RegisterPage } from './pages/RegisterPage/RegisterPage';
 
 function HomeRedirect() {
@@ -15,7 +17,7 @@ function HomeRedirect() {
   return <Navigate to={user ? '/booking' : '/login'} replace />;
 }
 
-// Temporary stub. The page owners will replace it with Layout, NotFoundPage and the real pages.
+// Temporary stub for pages that are being integrated from the booking and admin PRs.
 function UnderConstruction() {
   return (
     <main className="page-stub">
@@ -31,31 +33,27 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/" element={<HomeRedirect />} />
+
       <Route
-        path="/booking"
         element={
           <RequireAuth>
-            <UnderConstruction />
+            <Layout />
           </RequireAuth>
         }
-      />
-      <Route
-        path="/my"
-        element={
-          <RequireAuth>
-            <UnderConstruction />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/admin"
-        element={
-          <RequireAdmin>
-            <UnderConstruction />
-          </RequireAdmin>
-        }
-      />
-      <Route path="*" element={<UnderConstruction />} />
+      >
+        <Route path="/booking" element={<UnderConstruction />} />
+        <Route path="/my" element={<UnderConstruction />} />
+        <Route
+          path="/admin"
+          element={
+            <RequireAdmin>
+              <UnderConstruction />
+            </RequireAdmin>
+          }
+        />
+      </Route>
+
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
