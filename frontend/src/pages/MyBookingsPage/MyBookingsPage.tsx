@@ -1,42 +1,116 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useBooking } from '../../context/BookingContext';
+import { cancelBooking, getMyBookings } from '../../api/bookings';
+import { getErrorMessage } from '../../api/client';
+import { ErrorMessage } from '../../components/ErrorMessage';
+import { formatLongDate, formatTimeRange } from '../../lib/date';
+import type { Booking } from '../../types';
 import styles from './MyBookingsPage.module.css';
 
 function MyBookingsPage() {
-  const { slots, cancelSlot } = useBooking();
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const mySlots = slots.filter((slot) => slot.bookedBy === 'Вы');
+  useEffect(() => {
+    let active = true;
+
+    setLoading(true);
+    setError('');
+
+    getMyBookings()
+      .then((nextBookings) => {
+        if (!active) return;
+        setBookings(nextBookings);
+      })
+      .catch((loadError: unknown) => {
+        if (!active) return;
+        setError(getErrorMessage(loadError));
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  async function handleCancel(booking: Booking) {
+    if (!window.confirm('Отменить эту бронь?')) {
+      return;
+    }
+
+    setCancellingId(booking.id);
+    setError('');
+    setNotice('');
+
+    try {
+      await cancelBooking(booking.id);
+      setBookings((current) => current.filter((item) => item.id !== booking.id));
+      setNotice('Бронь отменена.');
+    } catch (cancelError) {
+      setError(getErrorMessage(cancelError));
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Мои бронирования</h1>
-        <p className={styles.subtitle}>Ваши активные записи на стирку</p>
+      <header className={styles.pageHeader}>
+        <p className={styles.kicker}>Личный кабинет</p>
+        <h1 className={styles.title}>Мои брони</h1>
+        <p className={styles.subtitle}>Активные записи на стирку.</p>
       </header>
 
-      {mySlots.length === 0 ? (
-        <p className={styles.empty}>
-          У вас пока нет броней. <Link to="/booking">Перейти к выбору машинки</Link>
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
+        </p>
+      )}
+
+      {error && (
+        <div className={styles.errorBlock}>
+          <ErrorMessage>{error}</ErrorMessage>
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            Повторить
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <p className={styles.hint}>Загрузка…</p>
+      ) : error ? null : bookings.length === 0 ? (
+        <p className={styles.hint}>
+          Активных броней нет. <Link to="/booking">Выбрать слот</Link>
         </p>
       ) : (
         <ul className={styles.list}>
-          {mySlots.map((slot) => (
-            <li key={slot.id} className={styles.card}>
-              <div>
-                <div className={styles.machine}>
-                  {slot.machineName} <span className={styles.floor}>({slot.floor})</span>
-                </div>
-                <div className={styles.time}>
-                  {slot.date}, {slot.timeRange}
-                </div>
+          {bookings.map((booking) => (
+            <li key={booking.id} className={styles.row}>
+              <div className={styles.info}>
+                <p className={styles.machine}>{booking.machineName}</p>
+                <p className={styles.time}>
+                  {formatLongDate(booking.date)}, {formatTimeRange(booking.start, booking.end)}
+                </p>
               </div>
-
               <button
                 type="button"
                 className={styles.cancelButton}
-                onClick={() => cancelSlot(slot.id)}
+                onClick={() => void handleCancel(booking)}
+                disabled={cancellingId !== null}
               >
-                Отменить
+                {cancellingId === booking.id ? 'Отмена…' : 'Отменить'}
               </button>
             </li>
           ))}

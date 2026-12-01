@@ -1,44 +1,38 @@
 .notFound {
-  max-width: 640px;
-  margin: 64px auto;
-  padding: 24px;
-  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  max-width: 720px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 64px 24px;
+  background: var(--color-bg);
+}
+
+.code {
+  color: var(--color-warm);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 
 .notFound h1 {
-  margin: 0 0 8px;
+  margin-top: 8px;
   color: var(--color-primary);
-  font-size: 32px;
-  font-weight: 700;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
-.notFound h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.notFound p {
-  margin: 0 0 20px;
+.text {
+  margin-top: 12px;
   color: var(--color-muted);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 16px;
 }
 
 .link {
+  margin-top: 24px;
   color: var(--color-accent);
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.link:hover {
-  color: var(--color-primary);
-}
-
-@media (max-width: 680px) {
-  .notFound {
-    margin: 32px auto;
-    padding: 20px 16px;
-  }
+  font-weight: 600;
 }
