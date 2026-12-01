@@ -1,4 +1,17 @@
-import type { AuthResponse, RegisterInput, User, UserRole } from '../types';
+import type {
+  AdminBooking,
+  AuthResponse,
+  Booking,
+  CreateBookingInput,
+  Machine,
+  MachineStatus,
+  RegisterInput,
+  Slot,
+  SlotStatus,
+  User,
+  UserRole,
+} from '../types';
+import { BOOKING_WINDOW_DAYS, addDays, formatDateKey, isPastSlot } from '../lib/date';
 import { ApiError, getToken } from './client';
 
 interface MockAccount {
@@ -6,10 +19,28 @@ interface MockAccount {
   password: string;
 }
 
+interface StoredBooking {
+  id: string;
+  userId: string;
+  machineId: string;
+  date: string;
+  start: string;
+  end: string;
+}
+
 const USERS_KEY = 'laundry.mock.users.v1';
+const MACHINES_KEY = 'laundry.mock.machines.v1';
+const BOOKINGS_KEY = 'laundry.mock.bookings.v1';
 const TOKEN_PREFIX = 'mock:';
 const DEFAULT_DORM_ID = 'dorm-1';
 const DELAY_MS = 350;
+
+// Temporary mock settings. Slot length and rule numbers are still open decisions.
+const SLOT_MINUTES = 120;
+const OPEN_TIME = '09:00';
+const CLOSE_TIME = '23:00';
+const BREAK_START = '13:00';
+const BREAK_END = '15:00';
 
 const DEMO_ACCOUNTS: MockAccount[] = [
   {
@@ -51,6 +82,13 @@ export const DEMO_CREDENTIALS: ReadonlyArray<{
   password,
   role: user.role,
 }));
+
+const MACHINE_SEED: Machine[] = [
+  { id: 'm1', name: 'Машинка №1', floor: 1, status: 'working', dormId: DEFAULT_DORM_ID },
+  { id: 'm2', name: 'Машинка №2', floor: 2, status: 'working', dormId: DEFAULT_DORM_ID },
+  { id: 'm3', name: 'Машинка №3', floor: 3, status: 'working', dormId: DEFAULT_DORM_ID },
+  { id: 'm4', name: 'Машинка №4', floor: 4, status: 'working', dormId: DEFAULT_DORM_ID },
+];
 
 export async function mockLogin(login: string, password: string): Promise<AuthResponse> {
   await wait(DELAY_MS);
@@ -112,6 +150,383 @@ export async function mockGetMe(): Promise<User> {
   }
 
   return account.user;
+}
+
+export async function mockGetMachines(): Promise<Machine[]> {
+  requireUser();
+  await wait(200);
+  return readMachines();
+}
+
+export async function mockGetSlots(date: string): Promise<Slot[]> {
+  const user = requireUser();
+
+  if (!isValidDateKey(date)) {
+    throw new ApiError(400, 'Неверный формат даты.', { code: 'invalid_date' });
+  }
+
+  await wait(250);
+
+  const workingMachines = readMachines().filter((machine) => machine.status === 'working');
+  const bookings = readBookings().filter((booking) => booking.date === date);
+  const starts = getSlotStarts();
+  const slots: Slot[] = [];
+
+  for (const machine of workingMachines) {
+    for (const start of starts) {
+      const booking = bookings.find(
+        (item) => item.machineId === machine.id && item.start === start,
+      );
+      const status: SlotStatus = booking
+        ? booking.userId === user.id
+          ? 'mine'
+          : 'booked'
+        : 'free';
+
+      slots.push({
+        machineId: machine.id,
+        date,
+        start,
+        end: addMinutes(start, SLOT_MINUTES),
+        status,
+      });
+    }
+  }
+
+  return slots;
+}
+
+export async function mockCreateBooking(input: CreateBookingInput): Promise<Booking> {
+  const user = requireUser();
+
+  if (user.role !== 'student') {
+    throw new ApiError(403, 'Бронировать может только студент.', { code: 'forbidden' });
+  }
+
+  if (!isValidDateKey(input.date) || !getSlotStarts().includes(input.start)) {
+    throw new ApiError(400, 'Неверные данные слота.', { code: 'invalid_slot' });
+  }
+
+  if (isPastSlot(input.date, input.start)) {
+    throw new ApiError(400, 'Нельзя бронировать прошлое.', { code: 'past_slot' });
+  }
+
+  if (!isDateInWindow(input.date)) {
+    throw new ApiError(400, 'Дата вне окна записи.', { code: 'out_of_window' });
+  }
+
+  const machine = readMachines().find((item) => item.id === input.machineId);
+
+  if (!machine || machine.status === 'broken') {
+    throw new ApiError(404, 'Машинка недоступна.', { code: 'machine_unavailable' });
+  }
+
+  const bookings = readBookings();
+
+  if (
+    bookings.some(
+      (item) =>
+        item.machineId === input.machineId &&
+        item.date === input.date &&
+        item.start === input.start,
+    )
+  ) {
+    throw new ApiError(409, 'Слот уже занят.', { code: 'slot_taken' });
+  }
+
+  const booking: StoredBooking = {
+    id: createBookingId(),
+    userId: user.id,
+    machineId: machine.id,
+    date: input.date,
+    start: input.start,
+    end: addMinutes(input.start, SLOT_MINUTES),
+  };
+
+  writeBookings([...bookings, booking]);
+
+  return toBooking(booking, machine);
+}
+
+export async function mockGetMyBookings(): Promise<Booking[]> {
+  const user = requireUser();
+  await wait(250);
+
+  const machines = readMachines();
+  const machineMap = new Map(machines.map((machine) => [machine.id, machine]));
+
+  return readBookings()
+    .filter((booking) => booking.userId === user.id && !isPastSlot(booking.date, booking.start))
+    .sort(compareBookings)
+    .map((booking) => {
+      const machine = machineMap.get(booking.machineId);
+      return toBooking(booking, machine);
+    });
+}
+
+export async function mockCancelBooking(id: string): Promise<void> {
+  const user = requireUser();
+  const bookings = readBookings();
+  const booking = bookings.find((item) => item.id === id);
+
+  if (!booking) {
+    throw new ApiError(404, 'Бронь не найдена.', { code: 'booking_not_found' });
+  }
+
+  if (booking.userId !== user.id && user.role !== 'admin') {
+    throw new ApiError(403, 'Нельзя отменить чужую бронь.', { code: 'forbidden' });
+  }
+
+  if (isPastSlot(booking.date, booking.start)) {
+    throw new ApiError(409, 'Поздно отменять бронь.', { code: 'cancel_too_late' });
+  }
+
+  writeBookings(bookings.filter((item) => item.id !== id));
+}
+
+export async function mockGetAdminData(): Promise<{
+  machines: Machine[];
+  bookings: AdminBooking[];
+}> {
+  requireAdmin();
+  await wait(250);
+
+  const accounts = readAccounts();
+  const userMap = new Map(accounts.map((account) => [account.user.id, account.user]));
+  const machines = readMachines();
+  const machineMap = new Map(machines.map((machine) => [machine.id, machine]));
+
+  const bookings = readBookings()
+    .sort(compareBookings)
+    .map((booking) => {
+      const machine = machineMap.get(booking.machineId);
+      const owner = userMap.get(booking.userId);
+      const base = toBooking(booking, machine);
+
+      return {
+        ...base,
+        userId: booking.userId,
+        userName: owner ? `${owner.firstName} ${owner.lastName}` : 'Неизвестный житель',
+        room: owner?.room ?? '—',
+      };
+    });
+
+  return { machines, bookings };
+}
+
+export async function mockSetMachineStatus(id: string, status: MachineStatus): Promise<Machine> {
+  requireAdmin();
+  const machines = readMachines();
+  const machine = machines.find((item) => item.id === id);
+
+  if (!machine) {
+    throw new ApiError(404, 'Машинка не найдена.', { code: 'machine_not_found' });
+  }
+
+  const updated = { ...machine, status };
+  writeMachines(machines.map((item) => (item.id === id ? updated : item)));
+
+  return updated;
+}
+
+export async function mockCancelAnyBooking(id: string): Promise<void> {
+  requireAdmin();
+  const bookings = readBookings();
+
+  if (!bookings.some((booking) => booking.id === id)) {
+    throw new ApiError(404, 'Бронь не найдена.', { code: 'booking_not_found' });
+  }
+
+  writeBookings(bookings.filter((booking) => booking.id !== id));
+}
+
+function requireUser(): User {
+  const user = getCurrentUser();
+
+  if (!user) {
+    throw new ApiError(401, 'Требуется вход.', { code: 'unauthorized' });
+  }
+
+  return user;
+}
+
+function requireAdmin(): User {
+  const user = requireUser();
+
+  if (user.role !== 'admin') {
+    throw new ApiError(403, 'Доступ только для студсовета.', { code: 'forbidden' });
+  }
+
+  return user;
+}
+
+function getCurrentUser(): User | null {
+  const token = getToken();
+  const userId = token ? parseMockToken(token) : null;
+
+  if (!userId) {
+    return null;
+  }
+
+  return readAccounts().find((account) => account.user.id === userId)?.user ?? null;
+}
+
+function readMachines(): Machine[] {
+  const stored = localStorage.getItem(MACHINES_KEY);
+
+  if (!stored) {
+    const seeded = cloneMachines(MACHINE_SEED);
+    writeMachines(seeded);
+    return seeded;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(stored);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error('Invalid machines storage');
+    }
+
+    const machines = parsed.filter(isMachine);
+
+    if (machines.length === 0) {
+      throw new Error('Empty machines storage');
+    }
+
+    return machines;
+  } catch {
+    const seeded = cloneMachines(MACHINE_SEED);
+    writeMachines(seeded);
+    return seeded;
+  }
+}
+
+function writeMachines(machines: Machine[]): void {
+  localStorage.setItem(MACHINES_KEY, JSON.stringify(machines));
+}
+
+function cloneMachines(machines: Machine[]): Machine[] {
+  return machines.map((machine) => ({ ...machine }));
+}
+
+function readBookings(): StoredBooking[] {
+  const stored = localStorage.getItem(BOOKINGS_KEY);
+
+  if (!stored) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.filter(isStoredBooking) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeBookings(bookings: StoredBooking[]): void {
+  localStorage.setItem(BOOKINGS_KEY, JSON.stringify(bookings));
+}
+
+function toBooking(booking: StoredBooking, machine?: Machine): Booking {
+  return {
+    id: booking.id,
+    machineId: booking.machineId,
+    machineName: machine?.name ?? 'Машинка',
+    date: booking.date,
+    start: booking.start,
+    end: booking.end,
+  };
+}
+
+function compareBookings(a: StoredBooking, b: StoredBooking): number {
+  return `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`);
+}
+
+function getSlotStarts(): string[] {
+  const starts: string[] = [];
+  const end = toMinutes(CLOSE_TIME);
+  const breakStart = toMinutes(BREAK_START);
+  const breakEnd = toMinutes(BREAK_END);
+
+  for (let cursor = toMinutes(OPEN_TIME); cursor + SLOT_MINUTES <= end; cursor += SLOT_MINUTES) {
+    const slotEnd = cursor + SLOT_MINUTES;
+    const overlapsBreak = cursor < breakEnd && slotEnd > breakStart;
+
+    if (!overlapsBreak) {
+      starts.push(formatMinutes(cursor));
+    }
+  }
+
+  return starts;
+}
+
+function toMinutes(value: string): number {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function formatMinutes(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function addMinutes(start: string, minutes: number): string {
+  return formatMinutes(toMinutes(start) + minutes);
+}
+
+function isValidDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00`);
+  return !Number.isNaN(date.getTime()) && formatDateKey(date) === value;
+}
+
+function isDateInWindow(date: string): boolean {
+  const today = new Date();
+  const first = formatDateKey(today);
+  const last = formatDateKey(addDays(today, BOOKING_WINDOW_DAYS - 1));
+  return date >= first && date <= last;
+}
+
+function isMachine(value: unknown): value is Machine {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.floor === 'number' &&
+    (value.status === 'working' || value.status === 'broken') &&
+    typeof value.dormId === 'string'
+  );
+}
+
+function isStoredBooking(value: unknown): value is StoredBooking {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.userId === 'string' &&
+    typeof value.machineId === 'string' &&
+    typeof value.date === 'string' &&
+    typeof value.start === 'string' &&
+    typeof value.end === 'string'
+  );
+}
+
+function createBookingId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `bkg_${crypto.randomUUID()}`;
+  }
+
+  return `bkg_${Date.now()}_${Math.random().toString(16).slice(2)}`;
 }
 
 function readAccounts(): MockAccount[] {

@@ -3,7 +3,9 @@ import { RequireAdmin } from './auth/RequireAdmin';
 import { RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/AuthContext';
 import Layout from './components/Layout/Layout';
+import BookingPage from './pages/BookingPage/BookingPage';
 import { LoginPage } from './pages/LoginPage/LoginPage';
+import MyBookingsPage from './pages/MyBookingsPage/MyBookingsPage';
 import NotFound from './pages/NotFound/NotFound';
 import { RegisterPage } from './pages/RegisterPage/RegisterPage';
 
@@ -41,8 +43,8 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route path="/booking" element={<UnderConstruction />} />
-        <Route path="/my" element={<UnderConstruction />} />
+        <Route path="/booking" element={<BookingPage />} />
+        <Route path="/my" element={<MyBookingsPage />} />
         <Route
           path="/admin"
           element={

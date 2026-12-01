@@ -12,6 +12,8 @@
   --color-border: #d5dae3;
   --color-error: #cf1e1d;
   --color-error-bg: #fbe9e9;
+  --color-success: #1f6b3a;
+  --color-success-bg: #eaf4ec;
   --color-on-dark: #ffffff;
   --color-on-dark-muted: rgba(255, 255, 255, 0.72);
   --font-main: 'Golos Text', 'Segoe UI', Tahoma, Arial, sans-serif;
