@@ -44,6 +44,16 @@ function BookingPage() {
     Promise.all([getMachines(), getSlots(selectedDate)])
       .then(([nextMachines, nextSlots]) => {
         if (!active) return;
+
+        if (
+          selectedDate === dayKeys[0] &&
+          nextSlots.length > 0 &&
+          nextSlots.every((slot) => isPastSlot(selectedDate, slot.start))
+        ) {
+          setSelectedDate(dayKeys[1]);
+          return;
+        }
+
         setMachines(nextMachines);
         setSlots(nextSlots);
       })
@@ -60,7 +70,7 @@ function BookingPage() {
     return () => {
       active = false;
     };
-  }, [selectedDate, reloadKey]);
+  }, [selectedDate, reloadKey, dayKeys]);
 
   const workingMachines = useMemo(
     () => machines.filter((machine) => machine.status === 'working'),

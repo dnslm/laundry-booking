@@ -3,6 +3,7 @@ import { RequireAdmin } from './auth/RequireAdmin';
 import { RequireAuth } from './auth/RequireAuth';
 import { useAuth } from './auth/AuthContext';
 import Layout from './components/Layout/Layout';
+import AdminPage from './pages/AdminPage/AdminPage';
 import BookingPage from './pages/BookingPage/BookingPage';
 import { LoginPage } from './pages/LoginPage/LoginPage';
 import MyBookingsPage from './pages/MyBookingsPage/MyBookingsPage';
@@ -17,16 +18,6 @@ function HomeRedirect() {
   }
 
   return <Navigate to={user ? '/booking' : '/login'} replace />;
-}
-
-// Temporary stub for pages that are being integrated from the booking and admin PRs.
-function UnderConstruction() {
-  return (
-    <main className="page-stub">
-      <h1>Раздел в разработке</h1>
-      <p>Эта страница появится на следующем этапе.</p>
-    </main>
-  );
 }
 
 export function App() {
@@ -49,7 +40,7 @@ export function App() {
           path="/admin"
           element={
             <RequireAdmin>
-              <UnderConstruction />
+              <AdminPage />
             </RequireAdmin>
           }
         />
