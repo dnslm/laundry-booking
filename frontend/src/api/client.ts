@@ -54,7 +54,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
 
   const response = await fetch(`${API_URL}${path}`, { ...init, headers });
-  const payload: unknown = await response.json().catch(() => null);
+  const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null);
 
   if (!response.ok) {
     throw new ApiError(response.status, readMessage(payload) ?? 'Не удалось выполнить запрос.', {

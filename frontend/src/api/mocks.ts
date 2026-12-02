@@ -35,8 +35,8 @@ const TOKEN_PREFIX = 'mock:';
 const DEFAULT_DORM_ID = 'dorm-1';
 const DELAY_MS = 350;
 
-// Temporary mock settings. Slot length and rule numbers are still open decisions.
-const SLOT_MINUTES = 120;
+// Mock settings aligned with the agreed booking rules.
+const SLOT_MINUTES = 30;
 const OPEN_TIME = '09:00';
 const CLOSE_TIME = '23:00';
 const BREAK_START = '13:00';
@@ -223,6 +223,32 @@ export async function mockCreateBooking(input: CreateBookingInput): Promise<Book
 
   const bookings = readBookings();
 
+  const userBookings = bookings.filter((booking) => booking.userId === user.id);
+  const weekStart = getMonday(input.date);
+  const weekEnd = formatDateKey(addDays(new Date(`${weekStart}T00:00:00`), 6));
+
+  const weeklyBookings = userBookings.filter(
+    (booking) => booking.date >= weekStart && booking.date <= weekEnd,
+  );
+
+  if (weeklyBookings.length >= MAX_WEEKLY_BOOKINGS) {
+    throw new ApiError(409, 'Можно создать не более 3 броней за календарную неделю.', {
+      code: 'weekly_limit_reached',
+    });
+  }
+
+  const newEnd = addMinutes(input.start, SLOT_MINUTES);
+  const hasOverlap = userBookings.some(
+    (booking) =>
+      booking.date === input.date && overlaps(input.start, newEnd, booking.start, booking.end),
+  );
+
+  if (hasOverlap) {
+    throw new ApiError(409, 'Ваши брони не должны пересекаться по времени.', {
+      code: 'booking_overlap',
+    });
+  }
+
   if (
     bookings.some(
       (item) =>
@@ -277,8 +303,10 @@ export async function mockCancelBooking(id: string): Promise<void> {
     throw new ApiError(403, 'Нельзя отменить чужую бронь.', { code: 'forbidden' });
   }
 
-  if (isPastSlot(booking.date, booking.start)) {
-    throw new ApiError(409, 'Поздно отменять бронь.', { code: 'cancel_too_late' });
+  if (minutesUntilBooking(booking.date, booking.start) < CANCELLATION_CUTOFF_MINUTES) {
+    throw new ApiError(409, 'Отменить бронь можно не позднее чем за 60 минут до начала.', {
+      code: 'cancel_too_late',
+    });
   }
 
   writeBookings(bookings.filter((item) => item.id !== id));
@@ -441,6 +469,33 @@ function toBooking(booking: StoredBooking, machine?: Machine): Booking {
 
 function compareBookings(a: StoredBooking, b: StoredBooking): number {
   return `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`);
+}
+
+const MAX_WEEKLY_BOOKINGS = 3;
+const CANCELLATION_CUTOFF_MINUTES = 60;
+
+function getMonday(dateKey: string): string {
+  const date = new Date(`${dateKey}T00:00:00`);
+  const day = date.getDay();
+  const daysSinceMonday = (day + 6) % 7;
+
+  date.setDate(date.getDate() - daysSinceMonday);
+  return formatDateKey(date);
+}
+
+function overlaps(
+  firstStart: string,
+  firstEnd: string,
+  secondStart: string,
+  secondEnd: string,
+): boolean {
+  return (
+    toMinutes(firstStart) < toMinutes(secondEnd) && toMinutes(firstEnd) > toMinutes(secondStart)
+  );
+}
+
+function minutesUntilBooking(date: string, start: string): number {
+  return (new Date(`${date}T${start}:00`).getTime() - Date.now()) / 60_000;
 }
 
 function getSlotStarts(): string[] {
