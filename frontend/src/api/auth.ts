@@ -1,21 +1,28 @@
 import type { AuthResponse, LoginInput, RegisterInput, User } from '../types';
-import { clearToken, setToken } from './client';
-import { mockGetMe, mockLogin, mockRegister } from './mocks';
+import { clearToken, request, setToken } from './client';
 
 export async function login(input: LoginInput): Promise<AuthResponse> {
-  const response = await mockLogin(input.login, input.password);
+  const response = await request<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
   setToken(response.token);
   return response;
 }
 
 export async function register(input: RegisterInput): Promise<AuthResponse> {
-  const response = await mockRegister(input);
+  const response = await request<AuthResponse>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+
   setToken(response.token);
   return response;
 }
 
 export async function getMe(): Promise<User> {
-  return mockGetMe();
+  return request<User>('/api/auth/me');
 }
 
 export function logout(): void {
