@@ -58,7 +58,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 
   if (!response.ok) {
     throw new ApiError(response.status, readMessage(payload) ?? 'Не удалось выполнить запрос.', {
-      code: readString(payload, 'code'),
+      code: readCode(payload),
       fields: readFields(payload),
     });
   }
@@ -79,18 +79,50 @@ function readString(value: unknown, key: string): string | undefined {
   return typeof field === 'string' ? field : undefined;
 }
 
+function readErrorDetails(payload: unknown): Record<string, unknown> | null {
+  if (!isRecord(payload)) {
+    return null;
+  }
+
+  return isRecord(payload.error) ? payload.error : payload;
+}
+
 function readMessage(payload: unknown): string | undefined {
-  return readString(payload, 'message') ?? readString(payload, 'error');
+  const details = readErrorDetails(payload);
+
+  return (
+    readString(details, 'message') ?? readString(payload, 'message') ?? readString(payload, 'error')
+  );
+}
+
+function readCode(payload: unknown): string | undefined {
+  const details = readErrorDetails(payload);
+
+  return readString(details, 'code') ?? readString(payload, 'code');
 }
 
 function readFields(payload: unknown): Record<string, string> | undefined {
-  if (!isRecord(payload) || !isRecord(payload.fields)) {
-    return undefined;
+  const details = readErrorDetails(payload);
+  const nestedFields = details && isRecord(details.fields) ? details.fields : undefined;
+  const fields =
+    nestedFields ?? (isRecord(payload) && isRecord(payload.fields) ? payload.fields : undefined);
+
+  if (fields) {
+    const validFields = Object.entries(fields).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    );
+
+    if (validFields.length > 0) {
+      return Object.fromEntries(validFields);
+    }
   }
 
-  const fields = Object.entries(payload.fields).filter(
-    (entry): entry is [string, string] => typeof entry[1] === 'string',
-  );
+  const field = readString(details, 'field');
+  const message = readString(details, 'message');
 
-  return fields.length > 0 ? Object.fromEntries(fields) : undefined;
+  if (field && message) {
+    return { [field]: message };
+  }
+
+  return undefined;
 }
