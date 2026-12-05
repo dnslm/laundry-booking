@@ -61,16 +61,16 @@ yarn dev
 
 ## Основные команды
 
-| Команда | Назначение |
-|---|---|
-| `yarn dev` | Запуск frontend |
-| `yarn lint` | Проверка ESLint |
-| `yarn lint:fix` | ESLint с автоисправлением |
-| `yarn format` | Форматирование Prettier |
-| `yarn format:check` | Проверка форматирования |
-| `yarn types` | Проверка TypeScript во всех workspace |
-| `yarn tests` | Запуск тестов во всех workspace |
-| `yarn build:all` | Сборка всех workspace |
+| Команда             | Назначение                            |
+| ------------------- | ------------------------------------- |
+| `yarn dev`          | Запуск frontend                       |
+| `yarn lint`         | Проверка ESLint                       |
+| `yarn lint:fix`     | ESLint с автоисправлением             |
+| `yarn format`       | Форматирование Prettier               |
+| `yarn format:check` | Проверка форматирования               |
+| `yarn types`        | Проверка TypeScript во всех workspace |
+| `yarn tests`        | Запуск тестов во всех workspace       |
+| `yarn build:all`    | Сборка всех workspace                 |
 
 Некоторые команды могут требовать настройки соответствующих workspace.
 
