@@ -1,6 +1,39 @@
 # Backend
 
-Node.js + Express + TypeScript. Каркас появится на этапе 1.
+Каркас серверной части на Node.js, Express и TypeScript.
 
-Скрипты, которые CI запускает автоматически, если они определены в `package.json`:
-`typecheck`, `test`, `build`.
+## Что уже есть
+
+- `GET /api/health` — проверка доступности, ответ `{ "status": "ok" }`.
+- Общий обработчик ошибок, включая ошибки валидации Zod.
+- JSON body parser и CORS.
+- Скрипты `dev`, `typecheck`, `build` и `start`.
+
+## Чего пока нет
+
+Prisma, схема базы данных, миграции, seed, auth, bookings, admin и тесты backend.
+Пока эти модули не реализованы, frontend работает на моках.
+
+## Запуск
+
+Из корня проекта:
+
+```bash
+yarn workspace backend dev
+```
+
+По умолчанию сервер доступен на `http://localhost:3000`:
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+Переменные окружения читаются из `backend/.env`. Файл `.env.example` — шаблон,
+настоящий `.env` в git не попадает.
+
+## Проверки
+
+```bash
+yarn workspace backend typecheck
+yarn workspace backend build
+```

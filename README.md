@@ -21,16 +21,18 @@
 ## Технологический стек
 
 - **Frontend:** React, TypeScript, Vite, React Router.
+- **Backend:** Node.js, Express, TypeScript. Сейчас в репозитории базовый каркас.
 - **Стили:** CSS Modules, Golos Text.
 - **База данных:** SQLite (решение команды).
 - **Качество кода:** ESLint, Prettier, Husky, lint-staged.
 
-Серверная часть и окончательная интеграция с базой данных находятся в разработке. Дополнительные технологии будут указаны после согласования и реализации.
+Серверная часть сейчас содержит только `GET /api/health` и обработчик ошибок.
+Prisma, база данных, авторизация и API бронирования находятся в разработке.
 
 ## Структура проекта
 
 ```text
-backend/   заготовка серверной части
+backend/   каркас backend на Express
 frontend/  клиентское приложение
 docs/      документация проекта
 ```
@@ -59,18 +61,27 @@ yarn dev
 
 После запуска Vite выведет локальный адрес приложения в терминале.
 
+## Запуск backend
+
+```bash
+yarn workspace backend dev
+```
+
+Проверка доступности: `GET http://localhost:3000/api/health` → `{ "status": "ok" }`.
+
 ## Основные команды
 
-| Команда             | Назначение                            |
-| ------------------- | ------------------------------------- |
-| `yarn dev`          | Запуск frontend                       |
-| `yarn lint`         | Проверка ESLint                       |
-| `yarn lint:fix`     | ESLint с автоисправлением             |
-| `yarn format`       | Форматирование Prettier               |
-| `yarn format:check` | Проверка форматирования               |
-| `yarn types`        | Проверка TypeScript во всех workspace |
-| `yarn tests`        | Запуск тестов во всех workspace       |
-| `yarn build:all`    | Сборка всех workspace                 |
+| Команда                      | Назначение                            |
+| ---------------------------- | ------------------------------------- |
+| `yarn dev`                   | Запуск frontend                       |
+| `yarn workspace backend dev` | Запуск backend                        |
+| `yarn lint`                  | Проверка ESLint                       |
+| `yarn lint:fix`              | ESLint с автоисправлением             |
+| `yarn format`                | Форматирование Prettier               |
+| `yarn format:check`          | Проверка форматирования               |
+| `yarn types`                 | Проверка TypeScript во всех workspace |
+| `yarn tests`                 | Запуск тестов во всех workspace       |
+| `yarn build:all`             | Сборка всех workspace                 |
 
 Некоторые команды могут требовать настройки соответствующих workspace.
 
