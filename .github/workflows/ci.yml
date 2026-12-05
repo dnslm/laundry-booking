@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 10
     env:
       HUSKY: 0
+      DATABASE_URL: 'file:./dev.db'
     steps:
       - uses: actions/checkout@v6
 

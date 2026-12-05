@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Dorm {
+  id                  String    @id @default(cuid())
+  name                String
+  timezone            String    @default("Asia/Yekaterinburg")
+  openTime            String    @default("09:00")
+  closeTime           String    @default("23:00")
+  breakStart          String    @default("13:00")
+  breakEnd            String    @default("15:00")
+  slotDurationMinutes Int       @default(120)
+  bookingWindowDays   Int       @default(7)
+  weeklyBookingLimit  Int       @default(3)
+  cancelCutoffMinutes Int       @default(120)
+  users               User[]
+  machines            Machine[]
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+model User {
+  id           String    @id @default(cuid())
+  login        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  room         String
+  contactType  String
+  contactValue String
+  role         String    @default("student")
+  dormId       String
+  dorm         Dorm      @relation(fields: [dormId], references: [id], onDelete: Restrict)
+  bookings     Booking[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([dormId])
+}
+
+model Machine {
+  id        String    @id @default(cuid())
+  name      String
+  floor     Int
+  status    String    @default("working")
+  dormId    String
+  dorm      Dorm      @relation(fields: [dormId], references: [id], onDelete: Restrict)
+  bookings  Booking[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([dormId, name])
+  @@index([dormId])
+}
+
+model Booking {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  machineId String
+  machine   Machine  @relation(fields: [machineId], references: [id], onDelete: Restrict)
+  date      DateTime
+  start     DateTime
+  end       DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([machineId, date, start])
+  @@index([userId, date])
+  @@index([date])
+}
