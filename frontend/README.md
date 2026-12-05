@@ -17,12 +17,14 @@ yarn workspace frontend dev
 
 ## Команды
 
-| Команда                             | Что делает        |
-| ----------------------------------- | ----------------- |
-| `yarn workspace frontend dev`       | dev-сервер с HMR  |
-| `yarn workspace frontend typecheck` | проверка типов    |
-| `yarn workspace frontend build`     | production-сборка |
-| `yarn workspace frontend preview`   | просмотр сборки   |
+| Команда                              | Что делает                |
+| ------------------------------------ | ------------------------- |
+| `yarn workspace frontend dev`        | dev-сервер с HMR          |
+| `yarn workspace frontend typecheck`  | проверка типов            |
+| `yarn workspace frontend test`       | unit-тесты (Vitest)       |
+| `yarn workspace frontend test:watch` | unit-тесты в режиме watch |
+| `yarn workspace frontend build`      | production-сборка         |
+| `yarn workspace frontend preview`    | просмотр сборки           |
 
 ## Авторизация на заглушках
 
