@@ -65,9 +65,12 @@ model Booking {
   user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
   machineId String
   machine   Machine  @relation(fields: [machineId], references: [id], onDelete: Restrict)
-  date      DateTime
-  start     DateTime
-  end       DateTime
+  /// Local calendar date in the dorm timezone, format YYYY-MM-DD
+  date      String
+  /// Local start time in the dorm timezone, format HH:mm
+  start     String
+  /// Local end time in the dorm timezone, format HH:mm
+  end       String
   createdAt DateTime @default(now())
 
   @@unique([machineId, date, start])
