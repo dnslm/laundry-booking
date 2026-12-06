@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { errorHandler } from './middleware/errors.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { bookingRouter } from './modules/bookings/booking.routes.js';
 
 export const app = express();
 
@@ -13,5 +14,6 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api', bookingRouter);
 
 app.use(errorHandler);
