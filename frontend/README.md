@@ -26,18 +26,19 @@ yarn workspace frontend dev
 | `yarn workspace frontend build`      | production-сборка         |
 | `yarn workspace frontend preview`    | просмотр сборки           |
 
-## Авторизация на заглушках
+## Авторизация
 
-Пока бэкенда нет, `src/api/auth.ts` работает на моках из `src/api/mocks.ts`.
-Пользователи и токен хранятся в `localStorage`.
+`src/api/auth.ts` работает с реальными маршрутами `/api/auth/*`. JWT и профиль
+пользователя хранятся в `localStorage`. Для входа нужен backend с выполненным seed.
 
-Демо-аккаунты:
+Демо-аккаунты после `yarn workspace backend db:seed`:
 
 - `student` / `student123` — студент;
 - `admin` / `admin123` — студсовет.
 
-Регистрация создаёт нового студента и сразу входит в аккаунт. Чтобы сбросить моки,
-очистите `localStorage` в DevTools.
+Страницы `/booking`, `/my` и `/admin` пока используют моки для машинок и броней.
+Они берут id и роль пользователя из реальной auth-сессии. После подключения
+booking- и admin-API моки будут удалены.
 
 ## Страницы
 
