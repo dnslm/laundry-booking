@@ -8,6 +8,10 @@ dotenv.config({
   path: path.resolve(currentDir, '../.env'),
 });
 
+const { assertJwtSecret } = await import('./lib/jwt.js');
+
+assertJwtSecret();
+
 const { app } = await import('./app.js');
 
 const port = Number(process.env.PORT ?? 3000);
