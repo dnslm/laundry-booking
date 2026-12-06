@@ -29,6 +29,7 @@ Seed, бронирования, админ-API и тесты backend. Пока �
 ```bash
 cp backend/.env.example backend/.env
 yarn workspace backend db:migrate
+yarn workspace backend db:seed
 yarn workspace backend dev
 ```
 
@@ -40,6 +41,17 @@ curl http://localhost:3000/api/health
 
 Переменные окружения читаются из `backend/.env`. Файл `.env.example` — шаблон,
 настоящий `.env` в git не попадает. `JWT_SECRET` обязателен.
+
+## Seed
+
+`yarn workspace backend db:seed` создаёт демо-общежитие, четыре машинки по одной
+на этаж и двух демо-пользователей. Повторный запуск не создаёт дубликаты и
+возвращает демо-аккаунтам правильные роли.
+
+- `student` / `student123` — студент.
+- `admin` / `admin123` — студсовет.
+
+Это вымышленные данные для локальной разработки и демонстрации.
 
 ## Проверки
 
