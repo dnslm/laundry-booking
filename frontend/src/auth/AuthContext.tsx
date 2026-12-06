@@ -9,6 +9,7 @@ import {
 } from 'react';
 import * as authApi from '../api/auth';
 import type { LoginInput, RegisterInput, User } from '../types';
+import { shouldClearSession } from './session';
 
 type AuthStatus = 'loading' | 'ready';
 
@@ -36,9 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) {
           setUser(me);
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          authApi.logout();
+          if (shouldClearSession(error)) {
+            authApi.logout();
+          }
+
           setUser(null);
         }
       } finally {
