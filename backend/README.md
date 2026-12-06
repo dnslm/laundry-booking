@@ -1,24 +1,34 @@
 # Backend
 
-Каркас серверной части на Node.js, Express и TypeScript.
+Серверная часть на Node.js, Express, TypeScript и Prisma с SQLite.
 
 ## Что уже есть
 
 - `GET /api/health` — проверка доступности, ответ `{ "status": "ok" }`.
-- Общий обработчик ошибок, включая ошибки валидации Zod.
+- Prisma-схема, миграция и SQLite-база.
+- Регистрация, вход и получение текущего пользователя:
+  - `POST /api/auth/register`
+  - `POST /api/auth/login`
+  - `GET /api/auth/me`
+- JWT на 24 часа и bcrypt-хэши паролей.
+- `requireAuth` и `requireRole` для защищённых маршрутов.
+- Единый формат ошибок `{ error: { code, message, field?, fields? } }`.
 - JSON body parser и CORS.
 - Скрипты `dev`, `typecheck`, `build` и `start`.
 
 ## Чего пока нет
 
-Prisma, схема базы данных, миграции, seed, auth, bookings, admin и тесты backend.
-Пока эти модули не реализованы, frontend работает на моках.
+Seed, бронирования, админ-API и тесты backend. Пока эти модули не реализованы,
+часть frontend работает на моках. Для регистрации в базе должно быть общежитие:
+его создаст seed.
 
 ## Запуск
 
 Из корня проекта:
 
 ```bash
+cp backend/.env.example backend/.env
+yarn workspace backend db:migrate
 yarn workspace backend dev
 ```
 
@@ -29,7 +39,7 @@ curl http://localhost:3000/api/health
 ```
 
 Переменные окружения читаются из `backend/.env`. Файл `.env.example` — шаблон,
-настоящий `.env` в git не попадает.
+настоящий `.env` в git не попадает. `JWT_SECRET` обязателен.
 
 ## Проверки
 

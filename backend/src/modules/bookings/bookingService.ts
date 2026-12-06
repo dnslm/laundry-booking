@@ -1,7 +1,9 @@
 import { Prisma } from '@prisma/client';
+import { ApiError } from '../../lib/apiError.js';
 import { prisma } from '../../lib/prisma.js';
 import { buildSlotRanges } from '../../lib/slots.js';
 import type { DormRules } from '../../lib/slots.js';
+import type { UserRole } from '../../lib/roles.js';
 import {
   getDateKey,
   getTimeKey,
@@ -12,7 +14,7 @@ import {
 } from '../../lib/time.js';
 import { checkBookingRules, checkCancellationRules } from '../rules/bookingRules.js';
 
-export type UserRole = 'student' | 'admin';
+export type { UserRole };
 export type MachineStatus = 'working' | 'broken';
 export type SlotStatus = 'free' | 'booked' | 'mine';
 
@@ -41,16 +43,11 @@ export interface BookingDto {
   end: string;
 }
 
-/** An expected booking failure mapped to an HTTP status and an API error code. */
-export class BookingError extends Error {
-  readonly status: number;
-  readonly code: string;
-
+/** A booking rule or lookup failure returned by the API error handler. */
+export class BookingError extends ApiError {
   constructor(status: number, code: string, message: string) {
-    super(message);
+    super(status, code, message);
     this.name = 'BookingError';
-    this.status = status;
-    this.code = code;
   }
 }
 
