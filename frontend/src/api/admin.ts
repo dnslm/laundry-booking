@@ -15,10 +15,7 @@ export async function getAdminData(): Promise<AdminPageData> {
   return { machines, bookings };
 }
 
-export async function setMachineStatus(
-  id: string,
-  status: MachineStatus,
-): Promise<Machine> {
+export async function setMachineStatus(id: string, status: MachineStatus): Promise<Machine> {
   return request<Machine>(`/api/admin/machines/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),

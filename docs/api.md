@@ -222,3 +222,4 @@ interface Booking {
 | 409  | `CANCEL_TOO_LATE`      | Отмена позже допустимого срока    |
 | 500  | `INTERNAL_ERROR`       | Непредвиденная ошибка сервера     |
 | 503  | `DORM_NOT_CONFIGURED`  | В базе нет настроенного общежития |
+```
