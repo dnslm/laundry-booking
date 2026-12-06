@@ -1,3 +1,4 @@
+import { adminRouter } from './modules/admin/admin.routes.js';
 import cors from 'cors';
 import express from 'express';
 import { errorHandler } from './middleware/errors.js';
@@ -15,5 +16,6 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api', bookingRouter);
+app.use('/api/admin', adminRouter);
 
 app.use(errorHandler);
