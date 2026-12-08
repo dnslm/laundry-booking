@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { getErrorMessage } from '../../api/client';
-import { DEMO_CREDENTIALS } from '../../api/mocks';
 import { useAuth } from '../../auth/AuthContext';
 import { getRedirectTarget } from '../../auth/redirect';
 import {
@@ -76,20 +75,6 @@ export function LoginPage() {
     <AuthShell
       title="Вход"
       lead="Введите логин и пароль."
-      aside={
-        <details className={styles.demo}>
-          <summary className={styles.demoSummary}>Тестовые аккаунты</summary>
-          <p className={styles.demoText}>Для входа без бэкенда:</p>
-          <ul className={styles.demoList}>
-            {DEMO_CREDENTIALS.map(({ login: demoLogin, password, role }) => (
-              <li key={demoLogin}>
-                <strong>{demoLogin}</strong> / {password} —{' '}
-                {role === 'admin' ? 'студсовет' : 'студент'}
-              </li>
-            ))}
-          </ul>
-        </details>
-      }
       footer={
         <p className={styles.switch}>
           Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
