@@ -4,23 +4,34 @@
 
 ## Что уже есть
 
-- `GET /api/health` — проверка доступности, ответ `{ "status": "ok" }`.
+- `GET /api/health` — проверка доступности.
 - Prisma-схема, миграция и SQLite-база.
-- Регистрация, вход и получение текущего пользователя:
+- Регистрация, вход и текущий пользователь:
   - `POST /api/auth/register`
   - `POST /api/auth/login`
   - `GET /api/auth/me`
 - JWT на 24 часа и bcrypt-хэши паролей.
 - `requireAuth` и `requireRole` для защищённых маршрутов.
+- Бронирование:
+  - `GET /api/machines`
+  - `GET /api/slots?date=YYYY-MM-DD`
+  - `POST /api/bookings`
+  - `DELETE /api/bookings/:id`
+  - `GET /api/bookings/my`
+- Админ-API:
+  - `GET /api/admin/machines`
+  - `PATCH /api/admin/machines/:id`
+  - `GET /api/admin/bookings`
+- Правила: окно 7 дней, лимит 3 брони в неделю, отмена за 120 минут, защита от двойного слота.
 - Единый формат ошибок `{ error: { code, message, field?, fields? } }`.
-- JSON body parser и CORS.
-- Скрипты `dev`, `typecheck`, `build` и `start`.
+- Seed с демо-общежитием, четырьмя машинками и двумя демо-аккаунтами.
+- 58 тестов на реальной тестовой SQLite.
+- Скрипты `dev`, `typecheck`, `test`, `build`, `start`, `db:*`.
 
-## Чего пока нет
+## Ограничения
 
-Seed, бронирования, админ-API и тесты backend. Пока эти модули не реализованы,
-часть frontend работает на моках. Для регистрации в базе должно быть общежитие:
-его создаст seed.
+Frontend `/booking` и `/my` пока используют моки, хотя backend-роуты уже готовы.
+Деплой GitHub Pages + Render Free ещё не настроен. Это отдельные задачи в GitHub issues.
 
 ## Запуск
 
@@ -57,5 +68,8 @@ curl http://localhost:3000/api/health
 
 ```bash
 yarn workspace backend typecheck
+yarn workspace backend test
 yarn workspace backend build
 ```
+
+`yarn workspace backend test` поднимает тестовую SQLite-базу, прогоняет тесты и удаляет её.

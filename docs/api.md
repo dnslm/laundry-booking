@@ -206,6 +206,27 @@ interface Booking {
 {
   "status": "broken"
 }
+```
+
+- **Ответ 200:** `Machine` с обновлённым статусом.
+- **Ошибки:** `400` (`VALIDATION_ERROR`), `401` (`UNAUTHORIZED`), `403` (`FORBIDDEN`), `404` (`MACHINE_NOT_FOUND`).
+
+### `GET /api/admin/bookings`
+
+- **Кто может:** администратор
+- **Ответ 200:** `AdminBooking[]` — все брони машинок своего общежития, по возрастанию даты и времени.
+- **Ошибки:** `401` (`UNAUTHORIZED`), `403` (`FORBIDDEN`).
+
+Поля `AdminBooking`:
+
+```ts
+interface AdminBooking extends Booking {
+  userId: string;
+  userName: string;
+  room: string;
+}
+```
+
 ## Коды ошибок
 
 | HTTP | Код                    | Значение                          |
@@ -216,10 +237,10 @@ interface Booking {
 | 403  | `FORBIDDEN`            | Недостаточно прав                 |
 | 404  | `NOT_FOUND`            | Ресурс не найден                  |
 | 404  | `MACHINE_UNAVAILABLE`  | Машинки нет или она сломана       |
+| 404  | `MACHINE_NOT_FOUND`    | Машинка не найдена                |
 | 409  | `LOGIN_TAKEN`          | Логин уже занят                   |
 | 409  | `SLOT_TAKEN`           | Слот уже занят                    |
 | 409  | `WEEKLY_LIMIT_REACHED` | Недельный лимит броней исчерпан   |
 | 409  | `CANCEL_TOO_LATE`      | Отмена позже допустимого срока    |
 | 500  | `INTERNAL_ERROR`       | Непредвиденная ошибка сервера     |
 | 503  | `DORM_NOT_CONFIGURED`  | В базе нет настроенного общежития |
-```
