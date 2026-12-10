@@ -223,12 +223,19 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingD
         where: { userId, date: { gte: week.start, lte: week.end } },
       });
 
+      // Two bookings of one user at the same time, even on different machines,
+      // are forbidden. Cancelled bookings are deleted, so the count is active only.
+      const sameTimeBookingsCount = await tx.booking.count({
+        where: { userId, date, start },
+      });
+
       const violation = checkBookingRules({
         date,
         start,
         rules,
         now,
         weeklyBookingsCount,
+        sameTimeBookingsCount,
       });
 
       if (violation) {

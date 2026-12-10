@@ -17,8 +17,15 @@ const rules: DormRules = {
 // Saturday 5 December 2026, 10:00 in Yekaterinburg.
 const now = new Date('2026-12-05T05:00:00Z');
 
-function booking(date: string, start: string, weeklyBookingsCount = 0) {
-  return checkBookingRules({ date, start, rules, now, weeklyBookingsCount });
+function booking(date: string, start: string, weeklyBookingsCount = 0, sameTimeBookingsCount = 0) {
+  return checkBookingRules({
+    date,
+    start,
+    rules,
+    now,
+    weeklyBookingsCount,
+    sameTimeBookingsCount,
+  });
 }
 
 describe('checkBookingRules', () => {
@@ -54,6 +61,21 @@ describe('checkBookingRules', () => {
 
     expect(violation?.status).toBe(409);
     expect(violation?.code).toBe('WEEKLY_LIMIT_REACHED');
+  });
+
+  it('rejects a second booking at the same time on another machine', () => {
+    const violation = booking('2026-12-06', '15:00', 0, 1);
+
+    expect(violation?.status).toBe(409);
+    expect(violation?.code).toBe('BOOKING_OVERLAP');
+  });
+
+  it('allows a neighbouring slot when the user books another time', () => {
+    expect(booking('2026-12-06', '17:00', 0, 0)).toBeNull();
+  });
+
+  it('reports the overlap before the weekly limit', () => {
+    expect(booking('2026-12-06', '15:00', 3, 1)?.code).toBe('BOOKING_OVERLAP');
   });
 });
 

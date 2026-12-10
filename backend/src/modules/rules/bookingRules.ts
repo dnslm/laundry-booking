@@ -20,6 +20,12 @@ export interface BookingRuleInput {
   rules: DormRules;
   now: Date;
   weeklyBookingsCount: number;
+  /**
+   * How many active bookings the user already has on the same date and start,
+   * on any machine. Slots have a fixed length and never partially overlap,
+   * so the same date and start is the same time.
+   */
+  sameTimeBookingsCount: number;
 }
 
 function currentWallClockMs(now: Date, timeZone: string): number {
@@ -31,7 +37,7 @@ function currentWallClockMs(now: Date, timeZone: string): number {
  * or null when the request passes all checks. Slots must match the grid.
  */
 export function checkBookingRules(input: BookingRuleInput): RuleViolation | null {
-  const { date, start, rules, now, weeklyBookingsCount } = input;
+  const { date, start, rules, now, weeklyBookingsCount, sameTimeBookingsCount } = input;
 
   const slotExists = buildSlotRanges(rules).some((slot) => slot.start === start);
 
@@ -67,6 +73,14 @@ export function checkBookingRules(input: BookingRuleInput): RuleViolation | null
       status: 400,
       code: 'VALIDATION_ERROR',
       message: 'Этот слот уже начался.',
+    };
+  }
+
+  if (sameTimeBookingsCount > 0) {
+    return {
+      status: 409,
+      code: 'BOOKING_OVERLAP',
+      message: 'На это время у вас уже есть бронь. Выберите другой слот.',
     };
   }
 
