@@ -209,7 +209,7 @@ interface Booking {
 ```
 
 - **Ответ 200:** `Machine` с обновлённым статусом.
-- **Ошибки:** `400` (`VALIDATION_ERROR`), `401` (`UNAUTHORIZED`), `403` (`FORBIDDEN`), `404` (`MACHINE_NOT_FOUND`).
+- **Ошибки:** `400` (`VALIDATION_ERROR` — неверный статус или ID), `401` (`UNAUTHORIZED`), `403` (`FORBIDDEN`), `404` (`NOT_FOUND` — машинка не найдена в общежитии администратора).
 
 ### `GET /api/admin/bookings`
 
@@ -220,10 +220,16 @@ interface Booking {
 Поля `AdminBooking`:
 
 ```ts
-interface AdminBooking extends Booking {
+interface AdminBooking {
+  id: string;
   userId: string;
   userName: string;
   room: string;
+  machineId: string;
+  machineName: string;
+  date: string;
+  start: string;
+  end: string;
 }
 ```
 
@@ -235,9 +241,8 @@ interface AdminBooking extends Booking {
 | 401  | `INVALID_CREDENTIALS`  | Неверный логин или пароль         |
 | 401  | `UNAUTHORIZED`         | Нет действительной авторизации    |
 | 403  | `FORBIDDEN`            | Недостаточно прав                 |
-| 404  | `NOT_FOUND`            | Ресурс не найден                  |
 | 404  | `MACHINE_UNAVAILABLE`  | Машинки нет или она сломана       |
-| 404  | `MACHINE_NOT_FOUND`    | Машинка не найдена                |
+| 404  | `NOT_FOUND`            | Ресурс не найден                  |
 | 409  | `LOGIN_TAKEN`          | Логин уже занят                   |
 | 409  | `SLOT_TAKEN`           | Слот уже занят                    |
 | 409  | `WEEKLY_LIMIT_REACHED` | Недельный лимит броней исчерпан   |
