@@ -18,9 +18,10 @@ jobs:
   build:
     name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       HUSKY: 0
+      DATABASE_URL: 'file:./dev.db'
       VITE_API_URL: ${{ vars.VITE_API_URL }}
     steps:
       - uses: actions/checkout@v6
@@ -39,6 +40,24 @@ jobs:
 
       - name: Install dependencies
         run: yarn install --immutable
+
+      # Without VITE_API_URL the bundle silently calls relative /api and breaks on Pages
+      - name: Require VITE_API_URL
+        run: |
+          if [ -z "${VITE_API_URL}" ]; then
+            echo "::error::Repository variable VITE_API_URL is not set. Add it in Settings -> Secrets and variables -> Actions -> Variables."
+            exit 1
+          fi
+
+      - name: Generate Prisma client
+        run: yarn workspace backend db:generate
+
+      # The deploy must not publish a broken main, so keep the fast checks here too
+      - name: Lint
+        run: yarn lint
+
+      - name: Tests
+        run: yarn tests
 
       - name: Build frontend for GitHub Pages
         run: yarn workspace frontend build:pages

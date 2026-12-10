@@ -156,8 +156,17 @@ seed. Первый запрос после сна может ждать окол
    (`Actions → Deploy → Run workflow`).
 
 Сайт публикуется по адресу `https://<владелец>.github.io/laundry-booking/`.
-Сборка идёт с `base=/laundry-booking/` через скрипт `frontend` → `build:pages`.
+Сборка идёт с `base=/laundry-booking/` через скрипт `frontend` → `build:pages`;
+роутер получает тот же префикс через `basename={import.meta.env.BASE_URL}`, поэтому
+прямые ссылки вида `/laundry-booking/my` работают вместе с `404.html`-fallback.
 Если репозиторий переименован, поменяйте base в `frontend/package.json`.
+
+Перед публикацией workflow прогоняет `yarn lint` и `yarn tests`, чтобы сломанный `main`
+не попал на стенд. Если переменная `VITE_API_URL` не задана, сборка падает с понятной
+ошибкой, а не собирает бандл с относительным `/api`.
+
+После публикации проверьте не только главную, но и прямой заход на
+`/laundry-booking/my` с перезагрузкой страницы.
 
 ## Основные команды
 
