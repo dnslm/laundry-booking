@@ -121,23 +121,27 @@ seed. Первый запрос после сна может ждать окол
 3. Build Command:
 
    ```bash
-   corepack enable && yarn install --immutable && yarn workspace backend build && yarn workspace backend db:deploy && yarn workspace backend db:seed
+   corepack enable && yarn install --immutable && yarn workspace backend build
    ```
 
 4. Start Command:
 
    ```bash
-   yarn workspace backend start
+   yarn workspace backend db:deploy && yarn workspace backend db:seed && yarn workspace backend start
    ```
 
 5. Environment variables:
    - `NODE_VERSION=22`
    - `JWT_SECRET=<длинная случайная строка>`
    - `DATABASE_URL=file:./dev.db`
+   - `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`
 6. Health Check Path: `/api/health`.
 
-`db:deploy` применяет миграции, `db:seed` идемпотентно создаёт демо-общежитие,
-4 машинки и аккаунты `student` / `student123`, `admin` / `admin123`.
+Миграции и seed выполняются в Start Command, а не в сборке: файловая система на Free
+эфемерная, и `dev.db`, созданный на этапе сборки, до рантайма не доживает. `db:deploy`
+применяет миграции, `db:seed` идемпотентно создаёт демо-общежитие, 4 машинки и аккаунты
+`student` / `student123`, `admin` / `admin123`. Поэтому после каждого холодного старта
+база снова содержит демо-данные, но не брони, созданные ранее.
 
 После создания сервиса скопируйте его URL, например `https://laundry-api.onrender.com`.
 
