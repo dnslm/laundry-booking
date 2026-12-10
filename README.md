@@ -104,6 +104,69 @@ yarn dev
 
 Проверка backend: `GET http://localhost:3000/api/health` → `{ "status": "ok" }`.
 
+## Демо-деплой (GitHub Pages + Render Free)
+
+Демонстрационный стенд состоит из двух частей: frontend публикуется на GitHub Pages
+workflow `.github/workflows/deploy.yml`, backend работает на Render Free.
+
+Это демо-вариант, а не production. На Render Free SQLite лежит в эфемерном хранилище:
+данные теряются после сна, рестарта или нового деплоя и возвращаются к состоянию после
+seed. Первый запрос после сна может ждать около минуты.
+
+### 1. Backend на Render
+
+1. Создайте Web Service из этого репозитория.
+2. Root Directory — корень репозитория, не `backend`: нужны Yarn workspaces.
+3. Build Command:
+
+   ```bash
+   corepack enable && yarn install --immutable && yarn workspace backend build
+   ```
+
+4. Start Command:
+
+   ```bash
+   yarn workspace backend db:deploy && yarn workspace backend db:seed && yarn workspace backend start
+   ```
+
+5. Environment variables:
+   - `NODE_VERSION=22`
+   - `JWT_SECRET=<длинная случайная строка>`
+   - `DATABASE_URL=file:./dev.db`
+   - `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`
+6. Health Check Path: `/api/health`.
+
+Миграции и seed выполняются в Start Command, а не в сборке: файловая система на Free
+эфемерная, и `dev.db`, созданный на этапе сборки, до рантайма не доживает. `db:deploy`
+применяет миграции, `db:seed` идемпотентно создаёт демо-общежитие, 4 машинки и аккаунты
+`student` / `student123`, `admin` / `admin123`. Поэтому после каждого холодного старта
+база снова содержит демо-данные, но не брони, созданные ранее.
+
+После создания сервиса скопируйте его URL, например `https://laundry-api.onrender.com`.
+
+### 2. Frontend на GitHub Pages
+
+1. В настройках репозитория откройте `Settings → Pages → Build and deployment`
+   и выберите источник **GitHub Actions**.
+2. В `Settings → Secrets and variables → Actions → Variables` создайте переменную
+   `VITE_API_URL` со значением URL backend из шага 1. Это не секрет: URL попадает
+   в собранный бандл.
+3. Сделайте push в `main` или запустите workflow `Deploy` вручную
+   (`Actions → Deploy → Run workflow`).
+
+Сайт публикуется по адресу `https://<владелец>.github.io/laundry-booking/`.
+Сборка идёт с `base=/laundry-booking/` через скрипт `frontend` → `build:pages`;
+роутер получает тот же префикс через `basename={import.meta.env.BASE_URL}`, поэтому
+прямые ссылки вида `/laundry-booking/my` работают вместе с `404.html`-fallback.
+Если репозиторий переименован, поменяйте base в `frontend/package.json`.
+
+Перед публикацией workflow прогоняет `yarn lint` и `yarn tests`, чтобы сломанный `main`
+не попал на стенд. Если переменная `VITE_API_URL` не задана, сборка падает с понятной
+ошибкой, а не собирает бандл с относительным `/api`.
+
+После публикации проверьте не только главную, но и прямой заход на
+`/laundry-booking/my` с перезагрузкой страницы.
+
 ## Основные команды
 
 | Команда                      | Назначение                            |
