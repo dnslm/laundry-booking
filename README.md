@@ -105,6 +105,56 @@ yarn dev
 
 Проверка backend: `GET http://localhost:3000/api/health` → `{ "status": "ok" }`.
 
+## Демо-деплой (GitHub Pages + Render Free)
+
+Демонстрационный стенд состоит из двух частей: frontend публикуется на GitHub Pages
+workflow `.github/workflows/deploy.yml`, backend работает на Render Free.
+
+Это демо-вариант, а не production. На Render Free SQLite лежит в эфемерном хранилище:
+данные теряются после сна, рестарта или нового деплоя и возвращаются к состоянию после
+seed. Первый запрос после сна может ждать около минуты.
+
+### 1. Backend на Render
+
+1. Создайте Web Service из этого репозитория.
+2. Root Directory — корень репозитория, не `backend`: нужны Yarn workspaces.
+3. Build Command:
+
+   ```bash
+   corepack enable && yarn install --immutable && yarn workspace backend build && yarn workspace backend db:deploy && yarn workspace backend db:seed
+   ```
+
+4. Start Command:
+
+   ```bash
+   yarn workspace backend start
+   ```
+
+5. Environment variables:
+   - `NODE_VERSION=22`
+   - `JWT_SECRET=<длинная случайная строка>`
+   - `DATABASE_URL=file:./dev.db`
+6. Health Check Path: `/api/health`.
+
+`db:deploy` применяет миграции, `db:seed` идемпотентно создаёт демо-общежитие,
+4 машинки и аккаунты `student` / `student123`, `admin` / `admin123`.
+
+После создания сервиса скопируйте его URL, например `https://laundry-api.onrender.com`.
+
+### 2. Frontend на GitHub Pages
+
+1. В настройках репозитория откройте `Settings → Pages → Build and deployment`
+   и выберите источник **GitHub Actions**.
+2. В `Settings → Secrets and variables → Actions → Variables` создайте переменную
+   `VITE_API_URL` со значением URL backend из шага 1. Это не секрет: URL попадает
+   в собранный бандл.
+3. Сделайте push в `main` или запустите workflow `Deploy` вручную
+   (`Actions → Deploy → Run workflow`).
+
+Сайт публикуется по адресу `https://<владелец>.github.io/laundry-booking/`.
+Сборка идёт с `base=/laundry-booking/` через скрипт `frontend` → `build:pages`.
+Если репозиторий переименован, поменяйте base в `frontend/package.json`.
+
 ## Основные команды
 
 | Команда                      | Назначение                            |
