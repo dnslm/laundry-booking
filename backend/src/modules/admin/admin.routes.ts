@@ -84,7 +84,7 @@ adminRouter.patch('/machines/:id', async (req, res, next) => {
     });
 
     if (!machine) {
-      throw new ApiError(404, 'MACHINE_NOT_FOUND', 'Машинка не найдена.');
+      throw new ApiError(404, 'NOT_FOUND', 'Машинка не найдена.');
     }
 
     const updated = await prisma.machine.update({
