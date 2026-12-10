@@ -133,6 +133,74 @@ describe('createBooking', () => {
     });
   });
 
+  it('rejects the same time on another machine for one user', async () => {
+    await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineOneId,
+      date: '2026-12-06',
+      start: '15:00',
+      now: NOW,
+    });
+
+    await expect(
+      createBooking({
+        dormId: DORM_ID,
+        userId: studentId,
+        machineId: machineTwoId,
+        date: '2026-12-06',
+        start: '15:00',
+        now: NOW,
+      }),
+    ).rejects.toMatchObject({ name: 'BookingError', status: 409, code: 'BOOKING_OVERLAP' });
+  });
+
+  it('allows a neighbouring slot for a user who already booked', async () => {
+    await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineOneId,
+      date: '2026-12-06',
+      start: '15:00',
+      now: NOW,
+    });
+
+    await expect(
+      createBooking({
+        dormId: DORM_ID,
+        userId: studentId,
+        machineId: machineTwoId,
+        date: '2026-12-06',
+        start: '17:00',
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ start: '17:00' });
+  });
+
+  it('allows booking the same time again after cancelling', async () => {
+    const first = await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineOneId,
+      date: '2026-12-06',
+      start: '15:00',
+      now: NOW,
+    });
+
+    await cancelBooking({ bookingId: first.id, userId: studentId, role: 'student', now: NOW });
+
+    await expect(
+      createBooking({
+        dormId: DORM_ID,
+        userId: studentId,
+        machineId: machineTwoId,
+        date: '2026-12-06',
+        start: '15:00',
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ start: '15:00' });
+  });
+
   it('rejects a machine outside the dorm', async () => {
     await expect(
       createBooking({
@@ -200,7 +268,7 @@ describe('createBooking', () => {
         userId: studentId,
         machineId: machineTwoId,
         date: '2026-12-06',
-        start: '15:00',
+        start: '21:00',
         now: NOW,
       }),
     ).rejects.toMatchObject({ status: 409, code: 'WEEKLY_LIMIT_REACHED' });
