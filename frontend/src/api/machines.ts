@@ -1,10 +1,6 @@
-import type { Machine, MachineStatus } from '../types';
-import { mockGetMachines, mockSetMachineStatus } from './mocks';
+import type { Machine } from '../types';
+import { request } from './client';
 
 export async function getMachines(): Promise<Machine[]> {
-  return mockGetMachines();
-}
-
-export async function setMachineStatus(id: string, status: MachineStatus): Promise<Machine> {
-  return mockSetMachineStatus(id, status);
+  return request<Machine[]>('/api/machines');
 }

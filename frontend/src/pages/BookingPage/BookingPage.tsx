@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createBooking, getSlots } from '../../api/bookings';
-import { getErrorMessage } from '../../api/client';
+import { ApiError, getErrorMessage } from '../../api/client';
 import { getMachines } from '../../api/machines';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { formatDayLabel, formatTimeRange, getBookingDayKeys, isPastSlot } from '../../lib/date';
@@ -21,6 +21,20 @@ function statusLabel(slot: Slot, past: boolean): string {
   }
 
   return 'Свободно';
+}
+
+function bookingErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'SLOT_TAKEN') {
+      return 'Слот только что заняли. Выберите другой.';
+    }
+
+    if (error.code === 'MACHINE_UNAVAILABLE') {
+      return 'Машинка недоступна для брони. Выберите другую.';
+    }
+  }
+
+  return getErrorMessage(error);
 }
 
 function BookingPage() {
@@ -91,6 +105,14 @@ function BookingPage() {
     [slots],
   );
 
+  async function refreshSlots() {
+    try {
+      setSlots(await getSlots(selectedDate));
+    } catch {
+      // Keep the original message on screen; «Повторить» reloads the whole day.
+    }
+  }
+
   async function handleBook(machine: Machine, slot: Slot) {
     const key = `${slot.machineId}|${slot.start}`;
 
@@ -105,10 +127,10 @@ function BookingPage() {
     try {
       await createBooking({ machineId: machine.id, date: selectedDate, start: slot.start });
       setNotice(`${machine.name}, ${formatTimeRange(slot.start, slot.end)} — забронировано.`);
-      setSlots(await getSlots(selectedDate));
+      await refreshSlots();
     } catch (bookError) {
-      setError(getErrorMessage(bookError));
-      setSlots(await getSlots(selectedDate));
+      setError(bookingErrorMessage(bookError));
+      await refreshSlots();
     } finally {
       setBusySlot(null);
     }
