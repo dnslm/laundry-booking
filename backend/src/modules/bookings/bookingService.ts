@@ -12,11 +12,15 @@ import {
   isValidTimeKey,
   wallClockMs,
 } from '../../lib/time.js';
+import {
+  ADMIN_CANCELLATION_REASON,
+  createCancellationNotifications,
+} from '../notifications/notificationService.js';
 import { checkBookingRules, checkCancellationRules } from '../rules/bookingRules.js';
 
 export type { UserRole };
 export type MachineStatus = 'working' | 'broken';
-export type SlotStatus = 'free' | 'booked' | 'mine';
+export type SlotStatus = 'free' | 'booked' | 'mine' | 'broken';
 
 export interface MachineDto {
   id: string;
@@ -48,6 +52,57 @@ export class BookingError extends ApiError {
   constructor(status: number, code: string, message: string) {
     super(status, code, message);
     this.name = 'BookingError';
+  }
+}
+
+const TRANSACTION_ATTEMPTS = 3;
+
+function isKnownPrismaError(
+  error: unknown,
+  code: string,
+): error is Prisma.PrismaClientKnownRequestError {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+}
+
+function uniqueTargetDescription(error: Prisma.PrismaClientKnownRequestError): string {
+  const target = error.meta?.target;
+  const targetText = Array.isArray(target) ? target.join(',') : String(target ?? '');
+
+  return `${targetText} ${error.message}`;
+}
+
+function toCreateBookingError(error: unknown): unknown {
+  if (!isKnownPrismaError(error, 'P2002')) {
+    return error;
+  }
+
+  if (uniqueTargetDescription(error).includes('userId')) {
+    return new BookingError(
+      409,
+      'BOOKING_OVERLAP',
+      'На это время у вас уже есть бронь. Выберите другой слот.',
+    );
+  }
+
+  return new BookingError(409, 'SLOT_TAKEN', 'Слот уже занят.');
+}
+
+/**
+ * SQLite can reject a concurrent transaction with P2034 instead of letting
+ * both reads through. A retry re-reads the counters and returns a normal
+ * booking rule violation.
+ */
+async function runInTransactionWithRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt < TRANSACTION_ATTEMPTS && isKnownPrismaError(error, 'P2034')) {
+        continue;
+      }
+
+      throw error;
+    }
   }
 }
 
@@ -129,9 +184,9 @@ export interface GetSlotsInput {
 }
 
 /**
- * Builds the slot grid for one day. Broken machines are not returned at all.
- * Slot status is computed from the current user's bookings, so the server
- * decides which slots are "mine".
+ * Builds the slot grid for one day. Broken machines keep their row so the grid
+ * can explain why the machine cannot be booked. Slot status is computed from
+ * the current user's bookings, so the server decides which slots are "mine".
  */
 export async function getSlots(input: GetSlotsInput): Promise<SlotDto[]> {
   const { dormId, date, userId } = input;
@@ -142,7 +197,7 @@ export async function getSlots(input: GetSlotsInput): Promise<SlotDto[]> {
 
   const rules = await loadDormRules(dormId);
   const machines = await prisma.machine.findMany({
-    where: { dormId, status: 'working' },
+    where: { dormId },
     orderBy: [{ floor: 'asc' }, { name: 'asc' }],
   });
 
@@ -163,7 +218,14 @@ export async function getSlots(input: GetSlotsInput): Promise<SlotDto[]> {
   for (const machine of machines) {
     for (const range of ranges) {
       const booking = bookingsBySlot.get(`${machine.id}|${range.start}`);
-      const status: SlotStatus = booking ? (booking.userId === userId ? 'mine' : 'booked') : 'free';
+      const status: SlotStatus =
+        machine.status === 'broken'
+          ? 'broken'
+          : booking
+            ? booking.userId === userId
+              ? 'mine'
+              : 'booked'
+            : 'free';
 
       slots.push({
         machineId: machine.id,
@@ -204,12 +266,6 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingD
   }
 
   const rules = await loadDormRules(dormId);
-  const machine = await prisma.machine.findUnique({ where: { id: machineId } });
-
-  if (!machine || machine.dormId !== dormId || machine.status !== 'working') {
-    throw new BookingError(404, 'MACHINE_UNAVAILABLE', 'Машинка недоступна для брони.');
-  }
-
   const range = buildSlotRanges(rules).find((slot) => slot.start === start);
 
   if (!range) {
@@ -217,49 +273,57 @@ export async function createBooking(input: CreateBookingInput): Promise<BookingD
   }
 
   try {
-    const booking = await prisma.$transaction(async (tx) => {
-      const week = getWeekRange(date);
-      const weeklyBookingsCount = await tx.booking.count({
-        where: { userId, date: { gte: week.start, lte: week.end } },
-      });
+    const created = await runInTransactionWithRetry(() =>
+      prisma.$transaction(async (tx) => {
+        // Re-check the machine inside the transaction so switching it to broken
+        // cannot race with a new booking.
+        const machine = await tx.machine.findUnique({ where: { id: machineId } });
 
-      // Two bookings of one user at the same time, even on different machines,
-      // are forbidden. Cancelled bookings are deleted, so the count is active only.
-      const sameTimeBookingsCount = await tx.booking.count({
-        where: { userId, date, start },
-      });
+        if (!machine || machine.dormId !== dormId || machine.status !== 'working') {
+          throw new BookingError(404, 'MACHINE_UNAVAILABLE', 'Машинка недоступна для брони.');
+        }
 
-      const violation = checkBookingRules({
-        date,
-        start,
-        rules,
-        now,
-        weeklyBookingsCount,
-        sameTimeBookingsCount,
-      });
+        const week = getWeekRange(date);
+        const weeklyBookingsCount = await tx.booking.count({
+          where: { userId, date: { gte: week.start, lte: week.end } },
+        });
 
-      if (violation) {
-        throw new BookingError(violation.status, violation.code, violation.message);
-      }
+        // Two bookings of one user at the same time, even on different machines,
+        // are forbidden. Cancelled bookings are deleted, so the count is active only.
+        const sameTimeBookingsCount = await tx.booking.count({
+          where: { userId, date, start },
+        });
 
-      return tx.booking.create({
-        data: {
-          userId,
-          machineId,
+        const violation = checkBookingRules({
           date,
           start,
-          end: range.end,
-        },
-      });
-    });
+          rules,
+          now,
+          weeklyBookingsCount,
+          sameTimeBookingsCount,
+        });
 
-    return toBookingDto(booking, machine.name);
+        if (violation) {
+          throw new BookingError(violation.status, violation.code, violation.message);
+        }
+
+        const booking = await tx.booking.create({
+          data: {
+            userId,
+            machineId,
+            date,
+            start,
+            end: range.end,
+          },
+        });
+
+        return { booking, machineName: machine.name };
+      }),
+    );
+
+    return toBookingDto(created.booking, created.machineName);
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      throw new BookingError(409, 'SLOT_TAKEN', 'Слот уже занят.');
-    }
-
-    throw error;
+    throw toCreateBookingError(error);
   }
 }
 
@@ -267,6 +331,7 @@ export interface CancelBookingInput {
   bookingId: string;
   userId: string;
   role: UserRole;
+  reason?: string;
   now?: Date;
 }
 
@@ -275,7 +340,7 @@ export interface CancelBookingInput {
  * before the cutoff; an admin may cancel any booking at any time.
  */
 export async function cancelBooking(input: CancelBookingInput): Promise<void> {
-  const { bookingId, userId, role, now = new Date() } = input;
+  const { bookingId, userId, role, reason, now = new Date() } = input;
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
@@ -305,6 +370,24 @@ export async function cancelBooking(input: CancelBookingInput): Promise<void> {
   }
 
   try {
+    if (role === 'admin') {
+      await prisma.$transaction(async (tx) => {
+        await tx.booking.delete({ where: { id: bookingId } });
+        await createCancellationNotifications(tx, [
+          {
+            userId: booking.userId,
+            type: 'booking_cancelled_by_admin',
+            reason: reason?.trim() || ADMIN_CANCELLATION_REASON,
+            machineName: booking.machine.name,
+            date: booking.date,
+            start: booking.start,
+            end: booking.end,
+          },
+        ]);
+      });
+      return;
+    }
+
     await prisma.booking.delete({ where: { id: bookingId } });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {

@@ -20,10 +20,10 @@ const DORM_DATA = {
 };
 
 const MACHINES = [
-  { name: 'Машинка №1', floor: 1 },
-  { name: 'Машинка №2', floor: 2 },
-  { name: 'Машинка №3', floor: 3 },
-  { name: 'Машинка №4', floor: 4 },
+  { name: 'Машинка №1', floor: 2 },
+  { name: 'Машинка №2', floor: 3 },
+  { name: 'Машинка №3', floor: 4 },
+  { name: 'Машинка №4', floor: 5 },
 ];
 
 const DEMO_USERS = [

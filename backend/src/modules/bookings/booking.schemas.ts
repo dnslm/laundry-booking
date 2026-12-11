@@ -23,4 +23,10 @@ export const bookingIdParamsSchema = z
   })
   .strict();
 
+export const cancelBookingSchema = z
+  .object({
+    reason: z.string().trim().max(200, 'Причина не длиннее 200 символов.').optional(),
+  })
+  .strict();
+
 export type CreateBookingBody = z.infer<typeof createBookingSchema>;

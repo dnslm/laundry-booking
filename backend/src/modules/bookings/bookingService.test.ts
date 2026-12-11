@@ -13,6 +13,7 @@ const prismaCli = path.join(repositoryRoot, 'node_modules', 'prisma', 'build', '
 const testDatabasePath = path.join(backendDir, 'prisma', 'test.db');
 
 const { prisma } = await import('../../lib/prisma.js');
+const { updateMachineStatus } = await import('../admin/adminService.js');
 const { BookingError, cancelBooking, createBooking, getSlots, listMachines, listMyBookings } =
   await import('./bookingService.js');
 
@@ -57,6 +58,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  await prisma.notification.deleteMany();
   await prisma.booking.deleteMany();
   await prisma.machine.deleteMany();
   await prisma.user.deleteMany();
@@ -153,6 +155,31 @@ describe('createBooking', () => {
         now: NOW,
       }),
     ).rejects.toMatchObject({ name: 'BookingError', status: 409, code: 'BOOKING_OVERLAP' });
+  });
+
+  it('keeps only one of two parallel bookings for the same user and time', async () => {
+    const base = {
+      dormId: DORM_ID,
+      userId: studentId,
+      date: '2026-12-06',
+      start: '15:00',
+      now: NOW,
+    };
+
+    const results = await Promise.allSettled([
+      createBooking({ ...base, machineId: machineOneId }),
+      createBooking({ ...base, machineId: machineTwoId }),
+    ]);
+    const fulfilled = results.filter((result) => result.status === 'fulfilled');
+    const rejected = results.filter((result) => result.status === 'rejected');
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      status: 409,
+      code: 'BOOKING_OVERLAP',
+    });
+    expect(await prisma.booking.count({ where: { userId: studentId } })).toBe(1);
   });
 
   it('allows a neighbouring slot for a user who already booked', async () => {
@@ -286,6 +313,82 @@ describe('createBooking', () => {
   });
 });
 
+describe('updateMachineStatus', () => {
+  it('cancels future bookings, notifies users and frees the weekly limit', async () => {
+    await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineOneId,
+      date: '2026-12-06',
+      start: '15:00',
+      now: NOW,
+    });
+    await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineOneId,
+      date: '2026-12-06',
+      start: '17:00',
+      now: NOW,
+    });
+    await createBooking({
+      dormId: DORM_ID,
+      userId: studentId,
+      machineId: machineTwoId,
+      date: '2026-12-06',
+      start: '19:00',
+      now: NOW,
+    });
+    await prisma.booking.create({
+      data: {
+        userId: studentId,
+        machineId: machineOneId,
+        date: '2000-01-01',
+        start: '15:00',
+        end: '17:00',
+      },
+    });
+
+    const result = await updateMachineStatus({
+      dormId: DORM_ID,
+      machineId: machineOneId,
+      status: 'broken',
+      now: NOW,
+    });
+
+    expect(result).toMatchObject({
+      machine: { id: machineOneId, status: 'broken' },
+      cancelledBookings: 2,
+    });
+
+    const notifications = await prisma.notification.findMany({ where: { userId: studentId } });
+
+    expect(notifications).toHaveLength(2);
+    expect(notifications.every((item) => item.type === 'booking_cancelled_machine_broken')).toBe(
+      true,
+    );
+    expect(notifications[0]?.machineName).toBe('Машинка 1');
+
+    const pastBooking = await prisma.booking.findFirst({
+      where: { machineId: machineOneId, date: '2000-01-01' },
+    });
+
+    expect(pastBooking).not.toBeNull();
+
+    // The two cancelled slots no longer count towards the three-per-week limit.
+    await expect(
+      createBooking({
+        dormId: DORM_ID,
+        userId: studentId,
+        machineId: machineTwoId,
+        date: '2026-12-06',
+        start: '21:00',
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ start: '21:00' });
+  });
+});
+
 describe('getSlots', () => {
   it('marks the current user booking as mine and others as booked', async () => {
     await createBooking({
@@ -309,15 +412,17 @@ describe('getSlots', () => {
     expect(forOther.filter((slot) => slot.machineId === machineOneId)).toHaveLength(6);
   });
 
-  it('hides broken machines', async () => {
+  it('marks all slots of a broken machine as broken', async () => {
     await prisma.machine.update({
       where: { id: machineOneId },
       data: { status: 'broken' },
     });
 
     const slots = await getSlots({ dormId: DORM_ID, date: '2026-12-06', userId: studentId });
+    const brokenSlots = slots.filter((slot) => slot.machineId === machineOneId);
 
-    expect(slots.some((slot) => slot.machineId === machineOneId)).toBe(false);
+    expect(brokenSlots).toHaveLength(6);
+    expect(brokenSlots.every((slot) => slot.status === 'broken')).toBe(true);
   });
 
   it('rejects an invalid date', async () => {

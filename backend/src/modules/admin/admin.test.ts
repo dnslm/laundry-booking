@@ -81,6 +81,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  await prisma.notification.deleteMany();
   await prisma.booking.deleteMany();
   await prisma.machine.deleteMany();
   await prisma.user.deleteMany();
@@ -234,7 +235,8 @@ describe('Admin routes', () => {
 
     const response = await request(app)
       .delete(`/api/bookings/${booking.id}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: 'Машинку сняли с эксплуатации.' });
 
     expect(response.status).toBe(204);
 
@@ -243,6 +245,104 @@ describe('Admin routes', () => {
     });
 
     expect(deleted).toBeNull();
+
+    const notifications = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(notifications.status).toBe(200);
+    expect(notifications.body[0]).toMatchObject({
+      type: 'booking_cancelled_by_admin',
+      reason: 'Машинку сняли с эксплуатации.',
+      machineName: 'Машинка 1',
+    });
+  });
+
+  it('cancels future bookings and notifies owners when a machine becomes broken', async () => {
+    const student = await prisma.user.findUniqueOrThrow({
+      where: { login: 'student01' },
+    });
+
+    await prisma.booking.createMany({
+      data: [
+        {
+          userId: student.id,
+          machineId,
+          date: '2099-01-05',
+          start: '09:00',
+          end: '11:00',
+        },
+        {
+          userId: student.id,
+          machineId,
+          date: '2000-01-05',
+          start: '09:00',
+          end: '11:00',
+        },
+      ],
+    });
+
+    const response = await request(app)
+      .patch(`/api/admin/machines/${machineId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'broken' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: 'broken', cancelledBookings: 1 });
+
+    const activeBookings = await prisma.booking.findMany({ where: { machineId } });
+
+    expect(activeBookings).toHaveLength(1);
+    expect(activeBookings[0].date).toBe('2000-01-05');
+
+    const notifications = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(notifications.status).toBe(200);
+    expect(notifications.body).toHaveLength(1);
+    expect(notifications.body[0]).toMatchObject({
+      type: 'booking_cancelled_machine_broken',
+      machineName: 'Машинка 1',
+      date: '2099-01-05',
+      start: '09:00',
+      readAt: null,
+    });
+
+    const readResponse = await request(app)
+      .patch('/api/notifications/read')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(readResponse.status).toBe(204);
+
+    const readNotifications = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(readNotifications.body[0].readAt).toEqual(expect.any(String));
+  });
+
+  it('does not notify a student who cancels their own booking', async () => {
+    const student = await prisma.user.findUniqueOrThrow({
+      where: { login: 'student01' },
+    });
+
+    const booking = await prisma.booking.create({
+      data: {
+        userId: student.id,
+        machineId,
+        date: '2099-01-05',
+        start: '09:00',
+        end: '11:00',
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/bookings/${booking.id}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(response.status).toBe(204);
+    expect(await prisma.notification.count()).toBe(0);
   });
 
   it('does not allow a student to cancel another student booking', async () => {

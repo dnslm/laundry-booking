@@ -19,6 +19,14 @@ describe('getDateKey', () => {
     expect(getDateKey(new Date('2026-12-05T18:59:00Z'), TZ)).toBe('2026-12-05');
     expect(getDateKey(new Date('2026-12-05T20:30:00Z'), TZ)).toBe('2026-12-06');
   });
+
+  it('uses the requested time zone instead of the machine zone', () => {
+    const now = new Date('2026-12-05T20:30:00Z');
+
+    expect(getDateKey(now, 'America/New_York')).toBe('2026-12-05');
+    expect(getDateKey(now, 'UTC')).toBe('2026-12-05');
+    expect(getTimeKey(now, 'America/New_York')).toBe('15:30');
+  });
 });
 
 describe('getTimeKey', () => {

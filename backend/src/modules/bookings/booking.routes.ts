@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { ApiError } from '../../lib/apiError.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
-import { bookingIdParamsSchema, createBookingSchema, slotsQuerySchema } from './booking.schemas.js';
+import {
+  bookingIdParamsSchema,
+  cancelBookingSchema,
+  createBookingSchema,
+  slotsQuerySchema,
+} from './booking.schemas.js';
 import {
   cancelBooking,
   createBooking,
@@ -64,6 +69,7 @@ bookingRouter.post('/bookings', requireAuth, requireRole('student'), async (req,
 bookingRouter.delete('/bookings/:id', requireAuth, async (req, res, next) => {
   try {
     const { id } = bookingIdParamsSchema.parse(req.params);
+    const { reason } = cancelBookingSchema.parse(req.body ?? {});
     const userId = req.user?.id;
     const role = req.user?.role;
 
@@ -71,7 +77,7 @@ bookingRouter.delete('/bookings/:id', requireAuth, async (req, res, next) => {
       throw new ApiError(401, 'UNAUTHORIZED', 'Требуется вход.');
     }
 
-    await cancelBooking({ bookingId: id, userId, role });
+    await cancelBooking({ bookingId: id, userId, role, reason });
     res.status(204).send();
   } catch (error) {
     next(error);
