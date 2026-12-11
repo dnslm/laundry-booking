@@ -59,6 +59,20 @@
   border-color: var(--color-primary);
 }
 
+.dayButtonDisabled,
+.dayButtonDisabled:hover {
+  color: var(--color-muted);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+.dayHint {
+  margin: -12px 0 16px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
 .notice {
   margin: 0 0 16px;
   padding: 12px 16px;
@@ -127,12 +141,17 @@
 
 .bookedMark {
   background: var(--color-surface);
-  border-color: #aab2c0;
+  border-color: var(--color-border-strong);
 }
 
 .mineMark {
   background: var(--color-blue-soft);
   border-color: var(--color-accent);
+}
+
+.brokenMark {
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
 }
 
 .tableWrap {
@@ -246,6 +265,17 @@
   background: var(--color-blue-soft);
   border-color: var(--color-accent);
   cursor: default;
+}
+
+.slotBroken {
+  color: var(--color-error);
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
+  cursor: not-allowed;
+}
+
+.machineRowBroken .machineCell {
+  color: var(--color-error);
 }
 
 .slotPast {

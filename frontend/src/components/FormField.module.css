@@ -23,12 +23,12 @@
 }
 
 .field > input::placeholder {
-  color: #8a91a0;
+  color: var(--color-placeholder);
 }
 
 .field > input:hover,
 .field > select:hover {
-  border-color: #aab2c0;
+  border-color: var(--color-border-strong);
 }
 
 .field > input:focus,

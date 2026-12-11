@@ -10,12 +10,18 @@
   --color-text: #0f0f14;
   --color-muted: #5b6270;
   --color-border: #d5dae3;
+  --color-border-strong: #aab2c0;
+  --color-placeholder: #8a91a0;
   --color-error: #cf1e1d;
   --color-error-bg: #fbe9e9;
   --color-success: #1f6b3a;
   --color-success-bg: #eaf4ec;
   --color-on-dark: #ffffff;
   --color-on-dark-muted: rgba(255, 255, 255, 0.72);
+  --color-on-dark-border-soft: rgba(255, 255, 255, 0.16);
+  --color-on-dark-border: rgba(255, 255, 255, 0.4);
+  --color-on-dark-border-strong: rgba(255, 255, 255, 0.5);
+  --color-on-dark-fill: rgba(255, 255, 255, 0.1);
   --font-main: 'Golos Text', 'Segoe UI', Tahoma, Arial, sans-serif;
   --radius: 3px;
   --space-1: 4px;
@@ -104,6 +110,16 @@ a:hover {
 
 ::selection {
   background: var(--color-blue-soft);
+}
+
+/* Visually hidden but exposed to assistive technologies. */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
 }
 
 .page-stub {

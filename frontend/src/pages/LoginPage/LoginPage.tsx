@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { getErrorMessage } from '../../api/client';
+import { ApiError, getErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { getRedirectTarget } from '../../auth/redirect';
 import {
@@ -12,10 +12,18 @@ import {
 import { AuthShell } from '../../components/AuthShell';
 import { Button } from '../../components/Button';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { FormErrorSummary } from '../../components/FormErrorSummary';
 import { FormField } from '../../components/FormField';
+import { usePageTitle } from '../../lib/usePageTitle';
 import styles from './LoginPage.module.css';
 
+const FIELD_LABELS: Record<string, string> = {
+  login: 'логин',
+  password: 'пароль',
+};
+
 export function LoginPage() {
+  usePageTitle('Вход');
   const { user, status, login } = useAuth();
   const location = useLocation();
   const [values, setValues] = useState<LoginFormValues>({ login: '', password: '' });
@@ -65,7 +73,14 @@ export function LoginPage() {
     try {
       await login(normalizeLoginInput(values));
     } catch (error) {
-      setServerError(getErrorMessage(error));
+      const loginError = error instanceof ApiError ? error.fields?.login : undefined;
+
+      if (loginError) {
+        setErrors((prev) => ({ ...prev, login: loginError }));
+        document.getElementById('login')?.focus();
+      } else {
+        setServerError(getErrorMessage(error));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -83,6 +98,7 @@ export function LoginPage() {
     >
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         {serverError && <ErrorMessage>{serverError}</ErrorMessage>}
+        <FormErrorSummary fields={Object.keys(errors)} labels={FIELD_LABELS} />
 
         <FormField
           label="Логин"

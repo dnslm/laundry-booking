@@ -14,9 +14,11 @@ function Navigation() {
         Бронирование
       </NavLink>
 
-      <NavLink to="/my" className={linkClass}>
-        Мои брони
-      </NavLink>
+      {!isAdmin && (
+        <NavLink to="/my" className={linkClass}>
+          Мои брони
+        </NavLink>
+      )}
 
       {isAdmin && (
         <NavLink to="/admin" className={linkClass}>

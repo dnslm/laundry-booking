@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom';
+import { usePageTitle } from '../../lib/usePageTitle';
 import styles from './NotFound.module.css';
 
 function NotFound() {
+  usePageTitle('Страница не найдена');
+
   return (
     <main className={styles.notFound}>
       <p className={styles.code}>404</p>
