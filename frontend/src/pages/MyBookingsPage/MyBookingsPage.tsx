@@ -26,7 +26,9 @@ function MyBookingsPage() {
     setLoading(true);
     setError('');
 
-    Promise.all([getMyBookings(), getNotifications()])
+    // Notifications are secondary: an old API without the endpoint must not
+    // hide the student's active bookings.
+    Promise.all([getMyBookings(), getNotifications().catch(() => [])])
       .then(([nextBookings, nextNotifications]) => {
         if (!active) return;
         setBookings(nextBookings);
