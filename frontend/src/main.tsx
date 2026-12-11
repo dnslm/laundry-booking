@@ -15,9 +15,13 @@ if (!rootElement) {
   throw new Error('Root element not found');
 }
 
+// Vite sets BASE_URL to /<repository>/ on GitHub Pages. React Router needs
+// the same prefix without the trailing slash to match routes inside the SPA.
+const baseName = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 createRoot(rootElement).render(
   <StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter basename={baseName}>
       <AuthProvider>
         <App />
       </AuthProvider>
