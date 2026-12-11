@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin } from './auth/RequireAdmin';
 import { RequireAuth } from './auth/RequireAuth';
+import { RequireStudent } from './auth/RequireStudent';
 import { useAuth } from './auth/AuthContext';
 import Layout from './components/Layout/Layout';
 import AdminPage from './pages/AdminPage/AdminPage';
@@ -35,7 +36,14 @@ export function App() {
         }
       >
         <Route path="/booking" element={<BookingPage />} />
-        <Route path="/my" element={<MyBookingsPage />} />
+        <Route
+          path="/my"
+          element={
+            <RequireStudent>
+              <MyBookingsPage />
+            </RequireStudent>
+          }
+        />
         <Route
           path="/admin"
           element={

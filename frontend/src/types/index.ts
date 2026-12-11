@@ -4,7 +4,7 @@ export type ContactType = 'phone' | 'telegram' | 'vk';
 
 export type MachineStatus = 'working' | 'broken';
 
-export type SlotStatus = 'free' | 'booked' | 'mine';
+export type SlotStatus = 'free' | 'booked' | 'mine' | 'broken';
 
 export interface User {
   id: string;
@@ -47,6 +47,20 @@ export interface AdminBooking extends Booking {
   userId: string;
   userName: string;
   room: string;
+}
+
+export type NotificationType = 'booking_cancelled_by_admin' | 'booking_cancelled_machine_broken';
+
+export interface AppNotification {
+  id: string;
+  type: NotificationType;
+  reason: string;
+  machineName: string;
+  date: string;
+  start: string;
+  end: string;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface CreateBookingInput {

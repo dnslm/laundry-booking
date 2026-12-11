@@ -4,6 +4,7 @@ import express from 'express';
 import { errorHandler } from './middleware/errors.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { bookingRouter } from './modules/bookings/booking.routes.js';
+import { notificationRouter } from './modules/notifications/notification.routes.js';
 
 export const app = express();
 
@@ -16,6 +17,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api', bookingRouter);
+app.use('/api/notifications', notificationRouter);
 app.use('/api/admin', adminRouter);
 
 app.use(errorHandler);

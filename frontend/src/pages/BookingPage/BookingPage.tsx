@@ -4,10 +4,15 @@ import { ApiError, getErrorMessage } from '../../api/client';
 import { getMachines } from '../../api/machines';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { formatDayLabel, formatTimeRange, getBookingDayKeys, isPastSlot } from '../../lib/date';
+import { usePageTitle } from '../../lib/usePageTitle';
 import type { Machine, Slot } from '../../types';
 import styles from './BookingPage.module.css';
 
 function statusLabel(slot: Slot, past: boolean): string {
+  if (slot.status === 'broken') {
+    return 'Сломана';
+  }
+
   if (past) {
     return 'Прошло';
   }
@@ -38,6 +43,7 @@ function bookingErrorMessage(error: unknown): string {
 }
 
 function BookingPage() {
+  usePageTitle('Бронирование');
   const dayKeys = useMemo(() => getBookingDayKeys(), []);
   const [selectedDate, setSelectedDate] = useState(dayKeys[0]);
   const [machines, setMachines] = useState<Machine[]>([]);
@@ -45,6 +51,7 @@ function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [todayUnavailable, setTodayUnavailable] = useState(false);
   const [busySlot, setBusySlot] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -64,6 +71,7 @@ function BookingPage() {
           nextSlots.length > 0 &&
           nextSlots.every((slot) => isPastSlot(selectedDate, slot.start))
         ) {
+          setTodayUnavailable(true);
           setSelectedDate(dayKeys[1]);
           return;
         }
@@ -85,11 +93,6 @@ function BookingPage() {
       active = false;
     };
   }, [selectedDate, reloadKey, dayKeys]);
-
-  const workingMachines = useMemo(
-    () => machines.filter((machine) => machine.status === 'working'),
-    [machines],
-  );
 
   const timeColumns = useMemo(() => {
     const starts = [...new Set(slots.map((slot) => slot.start))].sort();
@@ -136,7 +139,7 @@ function BookingPage() {
     }
   }
 
-  const isEmpty = !loading && (workingMachines.length === 0 || timeColumns.length === 0);
+  const isEmpty = !loading && (machines.length === 0 || timeColumns.length === 0);
 
   return (
     <main className={styles.page}>
@@ -147,18 +150,41 @@ function BookingPage() {
       </header>
 
       <div className={styles.dayPicker} role="group" aria-label="Выбор дня">
-        {dayKeys.map((day) => (
-          <button
-            key={day}
-            type="button"
-            className={`${styles.dayButton} ${selectedDate === day ? styles.dayButtonActive : ''}`}
-            aria-pressed={selectedDate === day}
-            onClick={() => setSelectedDate(day)}
-          >
-            {formatDayLabel(day)}
-          </button>
-        ))}
+        {dayKeys.map((day) => {
+          const unavailable = day === dayKeys[0] && todayUnavailable;
+          const className = [
+            styles.dayButton,
+            selectedDate === day ? styles.dayButtonActive : '',
+            unavailable ? styles.dayButtonDisabled : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
+          return (
+            <button
+              key={day}
+              type="button"
+              className={className}
+              aria-pressed={selectedDate === day}
+              aria-disabled={unavailable || undefined}
+              aria-describedby={unavailable ? 'today-unavailable' : undefined}
+              onClick={() => {
+                if (!unavailable) {
+                  setSelectedDate(day);
+                }
+              }}
+            >
+              {formatDayLabel(day)}
+            </button>
+          );
+        })}
       </div>
+
+      {todayUnavailable && (
+        <p className={styles.dayHint} id="today-unavailable">
+          Сегодня бронировать уже нельзя: все слоты прошли. Выберите другой день.
+        </p>
+      )}
 
       {notice && (
         <p className={styles.notice} role="status">
@@ -183,9 +209,7 @@ function BookingPage() {
         <p className={styles.hint}>Загрузка…</p>
       ) : error ? null : isEmpty ? (
         <p className={styles.hint}>
-          {workingMachines.length === 0
-            ? 'Все машинки сейчас отмечены как сломанные.'
-            : 'На этот день слотов нет.'}
+          {machines.length === 0 ? 'Машинок пока нет.' : 'На этот день слотов нет.'}
         </p>
       ) : (
         <>
@@ -202,11 +226,20 @@ function BookingPage() {
               <span className={`${styles.legendMark} ${styles.mineMark}`} aria-hidden="true" />
               Моя бронь
             </li>
+            <li>
+              <span className={`${styles.legendMark} ${styles.brokenMark}`} aria-hidden="true" />
+              Сломана
+            </li>
           </ul>
 
-          <div className={styles.tableWrap}>
+          <div
+            className={styles.tableWrap}
+            role="region"
+            aria-labelledby="booking-grid-caption"
+            tabIndex={0}
+          >
             <table className={styles.grid}>
-              <caption className={styles.caption}>
+              <caption id="booking-grid-caption" className={styles.caption}>
                 Слоты стирки на {formatDayLabel(selectedDate)}
               </caption>
               <thead>
@@ -221,11 +254,17 @@ function BookingPage() {
                 </tr>
               </thead>
               <tbody>
-                {workingMachines.map((machine) => (
-                  <tr key={machine.id}>
+                {machines.map((machine) => (
+                  <tr
+                    key={machine.id}
+                    className={machine.status === 'broken' ? styles.machineRowBroken : undefined}
+                  >
                     <th scope="row" className={styles.machineCell}>
                       <span>{machine.name}</span>
-                      <small>{machine.floor} этаж</small>
+                      <small>
+                        {machine.floor} этаж
+                        {machine.status === 'broken' ? ' · сломана' : ''}
+                      </small>
                     </th>
                     {timeColumns.map((column) => {
                       const slot = slotMap.get(`${machine.id}|${column.start}`);
@@ -242,6 +281,7 @@ function BookingPage() {
                         styles.slot,
                         slot.status === 'booked' ? styles.slotBooked : '',
                         slot.status === 'mine' ? styles.slotMine : '',
+                        slot.status === 'broken' ? styles.slotBroken : '',
                         past ? styles.slotPast : '',
                         busySlot === key ? styles.slotBusy : '',
                       ]

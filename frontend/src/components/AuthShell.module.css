@@ -50,7 +50,7 @@
   max-width: 460px;
   margin-top: var(--space-6);
   padding-top: var(--space-5);
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid var(--color-on-dark-border-soft);
 }
 
 .facts div {
@@ -78,7 +78,7 @@
   padding-top: var(--space-5);
   color: var(--color-on-dark-muted);
   font-size: 13px;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid var(--color-on-dark-border-soft);
 }
 
 .formSide {

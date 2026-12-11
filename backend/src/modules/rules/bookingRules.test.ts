@@ -77,6 +77,28 @@ describe('checkBookingRules', () => {
   it('reports the overlap before the weekly limit', () => {
     expect(booking('2026-12-06', '15:00', 3, 1)?.code).toBe('BOOKING_OVERLAP');
   });
+
+  it('uses the dorm time zone instead of the server time zone', () => {
+    // 20:30 UTC is still 5 December in UTC but already 6 December in Yekaterinburg.
+    const lateEvening = new Date('2026-12-05T20:30:00Z');
+    const base = { date: '2026-12-05', start: '21:00', now: lateEvening };
+
+    const yekaterinburgResult = checkBookingRules({
+      ...base,
+      rules,
+      weeklyBookingsCount: 0,
+      sameTimeBookingsCount: 0,
+    });
+    const utcResult = checkBookingRules({
+      ...base,
+      rules: { ...rules, timezone: 'UTC' },
+      weeklyBookingsCount: 0,
+      sameTimeBookingsCount: 0,
+    });
+
+    expect(yekaterinburgResult?.message).toBe('Нельзя бронировать прошедший день.');
+    expect(utcResult).toBeNull();
+  });
 });
 
 describe('checkCancellationRules', () => {

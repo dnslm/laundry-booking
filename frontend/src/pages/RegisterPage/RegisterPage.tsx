@@ -13,9 +13,22 @@ import {
 import { AuthShell } from '../../components/AuthShell';
 import { Button } from '../../components/Button';
 import { ErrorMessage } from '../../components/ErrorMessage';
+import { FormErrorSummary } from '../../components/FormErrorSummary';
 import { FormField } from '../../components/FormField';
+import { usePageTitle } from '../../lib/usePageTitle';
 import type { ContactType } from '../../types';
 import styles from './RegisterPage.module.css';
+
+const FIELD_LABELS: Record<string, string> = {
+  firstName: 'имя',
+  lastName: 'фамилия',
+  room: 'комната',
+  contactType: 'тип связи',
+  contactValue: 'контакт',
+  login: 'логин',
+  password: 'пароль',
+  confirmPassword: 'повтор пароля',
+};
 
 const CONTACT_OPTIONS: ReadonlyArray<{ value: ContactType; label: string }> = [
   { value: 'phone', label: 'Телефон' },
@@ -36,6 +49,7 @@ const CONTACT_PLACEHOLDERS: Record<ContactType, string> = {
 };
 
 export function RegisterPage() {
+  usePageTitle('Регистрация');
   const { user, status, register } = useAuth();
   const location = useLocation();
   const [values, setValues] = useState<RegisterFormValues>({
@@ -103,6 +117,7 @@ export function RegisterPage() {
 
       if (loginError) {
         setErrors((prev) => ({ ...prev, login: loginError }));
+        document.getElementById('login')?.focus();
       } else {
         setServerError(getErrorMessage(error));
       }
@@ -129,6 +144,7 @@ export function RegisterPage() {
     >
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         {serverError && <ErrorMessage>{serverError}</ErrorMessage>}
+        <FormErrorSummary fields={Object.keys(errors)} labels={FIELD_LABELS} />
 
         <fieldset className={styles.fieldset}>
           <legend className={styles.legend}>Профиль</legend>

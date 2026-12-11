@@ -38,10 +38,16 @@ yarn workspace frontend dev
 - `admin` / `admin123` — студсовет.
 
 Все страницы работают через реальный API: `/booking` использует `/api/machines` и
-`/api/slots`, `/my` — `/api/bookings/*`, `/admin` — `/api/admin/*`. Моков и временного
-слоя сессии в `src/api` больше нет.
+`/api/slots`, `/my` — `/api/bookings/*` и `/api/notifications`, `/admin` —
+`/api/admin/*`. Моков и временного слоя сессии в `src/api` больше нет.
 
-`/my` показывает только будущие активные брони, поэтому отдельной метки статуса нет.
+`/my` показывает только будущие активные брони и уведомления об отмене. Даты и
+прошедшие слоты считаются по часовому поясу общежития `Asia/Yekaterinburg`, а не
+по зоне браузера.
+
+Для GitHub Pages используется `build:pages` с `base=/laundry-booking/`, а workflow
+копирует `index.html` в `404.html` для прямых ссылок SPA. Демо-стенд:
+`https://dnslm.github.io/laundry-booking/`.
 
 ## Страницы
 

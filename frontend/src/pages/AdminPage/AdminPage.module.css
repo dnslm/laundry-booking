@@ -120,8 +120,8 @@
 }
 
 .button {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 16px;
   color: var(--color-primary);
   font-weight: 600;
   background: var(--color-panel);

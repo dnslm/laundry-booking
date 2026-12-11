@@ -3,6 +3,7 @@ import { cancelAnyBooking, getAdminData, setMachineStatus } from '../../api/admi
 import { getErrorMessage } from '../../api/client';
 import { ErrorMessage } from '../../components/ErrorMessage';
 import { formatLongDate, formatTimeRange } from '../../lib/date';
+import { usePageTitle } from '../../lib/usePageTitle';
 import type { AdminBooking, Machine, MachineStatus } from '../../types';
 import styles from './AdminPage.module.css';
 
@@ -15,6 +16,7 @@ function statusLabel(status: MachineStatus): string {
 }
 
 function AdminPage() {
+  usePageTitle('Администрирование');
   const [machines, setMachines] = useState<Machine[]>([]);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,9 +60,16 @@ function AdminPage() {
     setNotice('');
 
     try {
-      const updated = await setMachineStatus(machine.id, nextStatus(machine.status));
-      setMachines((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      setNotice(`${updated.name}: ${statusLabel(updated.status).toLowerCase()}.`);
+      const result = await setMachineStatus(machine.id, nextStatus(machine.status));
+      const data = await getAdminData();
+      setMachines(data.machines);
+      setBookings(data.bookings);
+
+      const cancelled =
+        result.cancelledBookings > 0
+          ? ` Автоматически отменено броней: ${result.cancelledBookings}.`
+          : '';
+      setNotice(`${result.name}: ${statusLabel(result.status).toLowerCase()}.${cancelled}`);
     } catch (toggleError) {
       setError(getErrorMessage(toggleError));
     } finally {
@@ -69,7 +78,12 @@ function AdminPage() {
   }
 
   async function handleCancelBooking(booking: AdminBooking) {
-    if (!window.confirm('Отменить эту бронь?')) {
+    const reason = window.prompt(
+      'Отменить бронь? Причина для пользователя (можно оставить пустой):',
+      '',
+    );
+
+    if (reason === null) {
       return;
     }
 
@@ -79,9 +93,9 @@ function AdminPage() {
     setNotice('');
 
     try {
-      await cancelAnyBooking(booking.id);
+      await cancelAnyBooking(booking.id, reason.trim() || undefined);
       setBookings((current) => current.filter((item) => item.id !== booking.id));
-      setNotice('Бронь отменена.');
+      setNotice('Бронь отменена. Пользователь увидит уведомление в личном кабинете.');
     } catch (cancelError) {
       setError(getErrorMessage(cancelError));
     } finally {
@@ -127,8 +141,16 @@ function AdminPage() {
             {machines.length === 0 ? (
               <p className={styles.hint}>Машинок пока нет.</p>
             ) : (
-              <div className={styles.tableWrap}>
+              <div
+                className={styles.tableWrap}
+                role="region"
+                aria-labelledby="admin-machines-caption"
+                tabIndex={0}
+              >
                 <table className={styles.table}>
+                  <caption className="visually-hidden" id="admin-machines-caption">
+                    Машинки общежития
+                  </caption>
                   <thead>
                     <tr>
                       <th scope="col">Машинка</th>
@@ -172,8 +194,16 @@ function AdminPage() {
             {bookings.length === 0 ? (
               <p className={styles.hint}>Броней пока нет.</p>
             ) : (
-              <div className={styles.tableWrap}>
+              <div
+                className={styles.tableWrap}
+                role="region"
+                aria-labelledby="admin-bookings-caption"
+                tabIndex={0}
+              >
                 <table className={styles.table}>
+                  <caption className="visually-hidden" id="admin-bookings-caption">
+                    Все брони общежития
+                  </caption>
                   <thead>
                     <tr>
                       <th scope="col">Машинка</th>
@@ -198,6 +228,9 @@ function AdminPage() {
                             className={`${styles.button} ${styles.danger}`}
                             onClick={() => void handleCancelBooking(booking)}
                             disabled={busyKey !== null}
+                            aria-label={`Отменить бронь: ${booking.machineName}, ${formatLongDate(
+                              booking.date,
+                            )}, ${formatTimeRange(booking.start, booking.end)}, ${booking.userName}`}
                           >
                             Отменить
                           </button>

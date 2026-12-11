@@ -9,7 +9,7 @@ import {
 } from 'react';
 import * as authApi from '../api/auth';
 import type { LoginInput, RegisterInput, User } from '../types';
-import { shouldClearSession } from './session';
+import { clearLegacySessionStorage, shouldClearSession } from './session';
 
 type AuthStatus = 'loading' | 'ready';
 
@@ -29,6 +29,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+
+    clearLegacySessionStorage();
 
     const restoreSession = async () => {
       try {
@@ -75,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     authApi.logout();
+    clearLegacySessionStorage();
     setUser(null);
     setStatus('ready');
   }, []);

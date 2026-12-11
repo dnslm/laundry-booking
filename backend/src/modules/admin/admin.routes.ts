@@ -4,6 +4,7 @@ import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../lib/apiError.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import { listMachines } from '../bookings/bookingService.js';
+import { updateMachineStatus } from './adminService.js';
 
 export const adminRouter = Router();
 
@@ -79,25 +80,11 @@ adminRouter.patch('/machines/:id', async (req, res, next) => {
       throw new ApiError(401, 'UNAUTHORIZED', 'Требуется вход.');
     }
 
-    const machine = await prisma.machine.findFirst({
-      where: { id, dormId },
-    });
-
-    if (!machine) {
-      throw new ApiError(404, 'NOT_FOUND', 'Машинка не найдена.');
-    }
-
-    const updated = await prisma.machine.update({
-      where: { id },
-      data: { status },
-    });
+    const result = await updateMachineStatus({ dormId, machineId: id, status });
 
     res.json({
-      id: updated.id,
-      name: updated.name,
-      floor: updated.floor,
-      status: updated.status,
-      dormId: updated.dormId,
+      ...result.machine,
+      cancelledBookings: result.cancelledBookings,
     });
   } catch (error) {
     next(error);

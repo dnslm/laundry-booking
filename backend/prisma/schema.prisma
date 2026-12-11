@@ -36,9 +36,10 @@ model User {
   contactValue String
   role         String    @default("student")
   dormId       String
-  dorm         Dorm      @relation(fields: [dormId], references: [id], onDelete: Restrict)
-  bookings     Booking[]
-  createdAt    DateTime  @default(now())
+  dorm          Dorm           @relation(fields: [dormId], references: [id], onDelete: Restrict)
+  bookings      Booking[]
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
   updatedAt    DateTime  @updatedAt
 
   @@index([dormId])
@@ -74,6 +75,24 @@ model Booking {
   createdAt DateTime @default(now())
 
   @@unique([machineId, date, start])
+  @@unique([userId, date, start])
   @@index([userId, date])
   @@index([date])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// booking_cancelled_by_admin | booking_cancelled_machine_broken
+  type        String
+  reason      String
+  machineName String
+  date        String
+  start       String
+  end         String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
 }

@@ -22,7 +22,7 @@ export function FormField({ label, htmlFor, error, hint, children }: FormFieldPr
         </p>
       )}
       {error && (
-        <p className={styles.error} id={`${htmlFor}-error`} role="alert">
+        <p className={styles.error} id={`${htmlFor}-error`}>
           {error}
         </p>
       )}

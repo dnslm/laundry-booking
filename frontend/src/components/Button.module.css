@@ -14,7 +14,7 @@
 }
 
 .primary {
-  color: #ffffff;
+  color: var(--color-on-dark);
   background: var(--color-accent);
   border-color: var(--color-accent);
 }
